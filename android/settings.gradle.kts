@@ -5,3 +5,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Reloj"
 include(":app")
+include(":familia")

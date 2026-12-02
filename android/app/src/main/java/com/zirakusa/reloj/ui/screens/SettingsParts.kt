@@ -31,8 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -40,6 +38,11 @@ import com.zirakusa.reloj.R
 import com.zirakusa.reloj.ui.theme.Accent
 import com.zirakusa.reloj.ui.theme.ClockColors
 import com.zirakusa.reloj.ui.theme.ThemeMode
+import androidx.compose.foundation.layout.ColumnScope
+import com.zirakusa.familia.ui.AccentChoices
+import com.zirakusa.familia.ui.LookPage
+import com.zirakusa.familia.ui.ThemeChoices
+import com.zirakusa.reloj.IconCard
 
 /** One line of a card: title, optional subtitle (or value on the right) and an arrow when it opens something. */
 @Composable fun Item(title: String, subtitle: String?, value: String? = null, onClick: (() -> Unit)?) =
@@ -93,24 +96,17 @@ import com.zirakusa.reloj.ui.theme.ThemeMode
     }
 }
 
-/** «Temas»: Sistema, Claro, Oscuro or Negro, and the accent colour. */
-@Composable fun ThemeCard(mode: ThemeMode, accent: Accent, onMode: (ThemeMode) -> Unit, onAccent: (Accent) -> Unit) = Group {
-    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(stringResource(R.string.themes), fontSize = 18.sp)
-        Segmented(listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark, R.string.theme_black).map { stringResource(it) },
-            mode.ordinal, Modifier.fillMaxWidth()) { onMode(ThemeMode.entries[it]) }
-        Text(stringResource(R.string.accent), fontSize = 15.sp, color = ClockColors.Muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Accent.entries.forEach { a ->
-                val name = stringResource(accentNames.getValue(a))
-                Box(Modifier.size(40.dp).clip(CircleShape).background(a.color)
-                    .border(3.dp, if (a == accent) ClockColors.Text else Color.Transparent, CircleShape)
-                    .clickable(onClickLabel = name) { onAccent(a) }.semantics { contentDescription = name },
-                    contentAlignment = Alignment.Center) { if (a == accent) Icon(Icons.Filled.Check, null, Modifier.size(20.dp), tint = a.ink) }
-            }
-        }
-    }
-}
+/**
+ * Ajustes › Temas y personalización: the family's page (module `familia`, copied from Stone) with this app's themes,
+ * accents (plus Stone's «Mío») and icon. «Restablecer personalización» brings back the app's own (BLACK, NARANJA).
+ */
+@Composable fun ColumnScope.AppLook(mode: ThemeMode, accent: Accent, onMode: (ThemeMode) -> Unit, onAccent: (Accent) -> Unit) = LookPage(
+    theme = { ThemeChoices(listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark, R.string.theme_black).map { stringResource(it) }, mode.ordinal) { onMode(ThemeMode.entries[it]) } },
+    accent = { AccentChoices(Accent.entries.map { it.color }, Accent.entries.map { stringResource(accentNames.getValue(it)) }, accent.ordinal) {
+        onAccent(Accent.entries[it])
+    } },
+    icon = { IconCard(ClockColors.Card, ClockColors.Text, ClockColors.Muted, ClockColors.Accent) },
+    onReset = { onMode(ThemeMode.BLACK); onAccent(Accent.NARANJA) })
 
 private val accentNames = mapOf(
     Accent.NARANJA to R.string.accent_orange, Accent.LIMA to R.string.accent_lime, Accent.AMARILLO to R.string.accent_yellow,

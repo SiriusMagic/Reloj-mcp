@@ -46,9 +46,14 @@ import com.zirakusa.reloj.ui.theme.ClockTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.content.Context
+import com.zirakusa.familia.Languages
 
 /** Creates the state, keeps Android's schedule in step, and does what the screens ask (sounds, permissions, copy). */
 class MainActivity : ComponentActivity() {
+    /** Ajustes › Idioma (family module, as in Stone). */
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Languages.wrap(newBase))
+
     private lateinit var state: ClockState
     private val preview by lazy { Player(this) }
     private val tone by lazy { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }.getOrNull() }
