@@ -11,6 +11,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.zirakusa.reloj.BuildConfig
+import com.zirakusa.reloj.R
+import com.zirakusa.familia.Familia
+import com.zirakusa.familia.FamiliaApp
+import com.zirakusa.familia.FamiliaColors
+import com.zirakusa.familia.FamiliaHost
 
 /** Ajustes › Temas: follow the phone, always light, dark (navy) or pure black (for OLED screens). */
 enum class ThemeMode { SYSTEM, LIGHT, DARK, BLACK }
@@ -51,11 +59,11 @@ object ClockColors {
     val Lines get() = palette.lines
     val Text get() = palette.text
     val Muted get() = palette.muted
-    val Accent: Color get() = chosen.color
-    val OnAccent: Color get() = chosen.ink
-    val Deep: Color get() = chosen.deep
+    val Accent: Color get() = Familia.accent(chosen.color)
+    val OnAccent: Color get() = Familia.onAccent(chosen.color, chosen.ink)
+    val Deep: Color get() = Familia.deep(chosen.color, chosen.deep)
     /** Accent for text and thin lines: the darker shade on light screens, where the bright one is hard to read. */
-    val AccentText: Color get() = if (palette.light) chosen.deep else chosen.color
+    val AccentText: Color get() = if (palette.light) Familia.deep(chosen.color, chosen.deep) else Familia.accent(chosen.color)
     val Danger = Color(0xFFFF6B6B)
     val isLight get() = palette.light
 
@@ -73,11 +81,21 @@ object ClockColors {
 }
 
 @Composable fun ClockTheme(mode: ThemeMode = ThemeMode.BLACK, accent: Accent = Accent.NARANJA, content: @Composable () -> Unit) {
+    Familia.loadOnce(LocalContext.current)
     ClockColors.use(mode, isSystemInDarkTheme(), accent)
     val c = ClockColors
     val scheme = if (!c.isLight) darkColorScheme(primary = c.Accent, onPrimary = c.OnAccent, background = c.Background, surface = c.Card,
         surfaceContainer = c.Card, surfaceContainerHigh = c.Card, onBackground = c.Text, onSurface = c.Text, onSurfaceVariant = c.Muted, error = c.Danger)
     else lightColorScheme(primary = c.Accent, onPrimary = c.OnAccent, background = c.Background, surface = c.Card,
         surfaceContainer = c.Card, surfaceContainerHigh = c.Card, onBackground = c.Text, onSurface = c.Text, onSurfaceVariant = c.Muted, error = c.Danger)
-    MaterialTheme(scheme) { CompositionLocalProvider(LocalContentColor provides c.Text, content = content) }
+    MaterialTheme(scheme) { CompositionLocalProvider(LocalContentColor provides c.Text) { FamiliaHost(familiaApp(), familiaColors(), content) } }
+}
+
+/** This app for the family's shared settings (module `familia`, from Stone): name, version, repository and privacy. */
+@Composable private fun familiaApp() = FamiliaApp(stringResource(R.string.app_name), BuildConfig.VERSION_NAME, "SiriusMagic/reloj-mcp",
+    stringResource(R.string.privacy_text))
+
+/** The app's colours, so the shared pages look like the rest of it. */
+@Composable private fun familiaColors() = ClockColors.let { c ->
+    FamiliaColors(c.Background, c.Card, c.Chip, c.Text, c.Muted, c.Accent, c.OnAccent, c.AccentText, c.Danger, c.isLight)
 }

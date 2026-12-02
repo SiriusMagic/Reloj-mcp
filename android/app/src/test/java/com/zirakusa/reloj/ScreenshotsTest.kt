@@ -3,6 +3,7 @@ package com.zirakusa.reloj
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
@@ -163,8 +164,13 @@ class ScreenshotsTest {
         assertTrue(state.skipHolidays)
         compose.onNodeWithText("Modo MCP").assertExists()
         shot("settings")
-        compose.onNodeWithText("Lo controla Arka", substring = true).assertExists()
+        // The family's settings from Stone (module familia).
+        listOf("Pantalla inmersiva", "Idioma", "Opiniones y sugerencias", "Sobre Reloj").forEach { compose.onNodeWithText(it).performScrollTo().assertExists() }
         shot("mcp")
+        compose.onNodeWithText("Temas y personalización").performScrollTo().performClick()
+        compose.onNodeWithText("Restablecer personalización").performScrollTo().assertExists()
+        shot("settings-look")
+        compose.onNodeWithContentDescription("Atrás").performScrollTo().performClick()
         state.page = Page.MAIN
         state.changeTheme(ThemeMode.LIGHT); state.changeAccent(Accent.AZUL)
         seed()

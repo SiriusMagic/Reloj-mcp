@@ -20,9 +20,13 @@ import com.zirakusa.reloj.ui.theme.ClockTheme
 import com.zirakusa.reloj.ui.theme.ThemeMode
 import kotlinx.coroutines.delay
 import java.time.ZonedDateTime
+import com.zirakusa.familia.FamiliaQuiet
 
-/** The ringing alarm, over the lock screen and with the screen on. Closes when the alarm stops (here or elsewhere). */
-class RingActivity : ComponentActivity() {
+/**
+ * The ringing alarm, over the lock screen and with the screen on. Closes when the alarm stops (here or elsewhere).
+ * [FamiliaQuiet]: never «Agitar para reportar» here, a sleepy shake must not hide «Detener».
+ */
+class RingActivity : ComponentActivity(), FamiliaQuiet {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
