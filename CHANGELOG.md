@@ -1,3 +1,11 @@
+# Reloj 0.7.0
+
+- **Historial de accesos del Modo MCP:** cada petición que llega por el enlace público, o desde otra app del
+  teléfono, queda anotada: cuándo, desde qué dirección, la respuesta (401 token equivocado, 429 demasiadas…) y qué
+  herramienta se pidió; nunca el token ni los argumentos. Las últimas 200, solo en el teléfono y fuera de copias.
+  Solo Arka (misma firma) lo lee y lo muestra en MCP › Puertos, con aviso si alguien insiste. Esta app no abre
+  ningún puerto: solo el hub, con su token, llega a ella por el relay.
+
 # Reloj 0.6.0
 
 - **Ajustes de Stone, compartidos por toda la familia** (módulo `familia`, el mismo código en todas las apps): Ajustes
