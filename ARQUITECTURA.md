@@ -8,7 +8,7 @@ Carpeta = package (`android/app/src/main/java/com/zirakusa/reloj/`):
 | `ui/` | `ClockState` (único dueño del estado: pestaña y página, alarmas y la que se edita, ciudades, temporizador, cronómetro y ajustes) y `RelojApp` (barra flotante: Alarma, Reloj mundial, Temporizador, Cronómetro; páginas encima; `AppActions`, `SoundSource`, `Issue`). |
 | `ui/screens/` | `AlarmsScreen`, `AlarmEditor` y `EditorPages` (Repetir, Sonido con «Añadir nuevo», Vibrar, Posponer), `Wheel` (ruedas de hora y fecha), `WorldScreen` (reloj analógico ↔ digital al tocarlo, ciudades) y `CityPicker` (A-Z con índice y buscador), `TimerScreen` (ruedas, temporizadores guardados, anillo, «Agregar temporizador»), `StopwatchScreen` (vueltas), `SettingsScreen` y `SettingsParts` (igual que en las apps hermanas), `RingScreen` (alarma sonando), `Texts` (textos con el idioma del teléfono) y `Chrome`. Solo pintan y avisan. |
 | `ui/theme/` | `Theme`: `ThemeMode` (Sistema, Claro, Oscuro azul marino, Negro puro de fábrica), `Accent` (naranja de fábrica…) y `ClockColors`. |
-| `mcp/` | Modo MCP, controlado por Arka (`HubLink`: `link`, `connect`, `disconnect`, `status`, `tool`): `Tokens` (`rel_…`, cifrados con `SecretBox`), `ClockTools` (`clock_alarms`, `clock_next_alarm`, `clock_world_time`; con escritura `clock_alarm_create`, `clock_alarm_enable`, `clock_alarm_delete`; a través de `ClockData`), `McpHandler`, `RelayLink` (relay de Stone), `McpMode` (`LiveData` guarda, reprograma y avisa a la pantalla) y `HubLink` (módulo `clock_`). |
+| `mcp/` | Herramientas para Arka por IPC firmado (`HubLinkProvider` sobre `familia` › hub, `FAMILIA.md` §3; `McpMode` las responde): `Tokens` (`rel_…`, cifrados con), `ClockTools` (`clock_alarms`, `clock_next_alarm`, `clock_world_time`; con escritura `clock_alarm_create`, `clock_alarm_enable`, `clock_alarm_delete`; a través de `ClockData`), `McpHandler`, `McpMode` (`LiveData` guarda, reprograma y avisa a la pantalla) y `HubLinkProvider` (módulo `clock_`). |
 | `AlarmScheduler.kt` | `AlarmScheduler.sync` (cada alarma como `setAlarmClock`, el temporizador como alarma exacta; cancela las que ya no suenan) y `AlarmReceiver` (suena; al arrancar o cambiar la hora, reprograma). |
 | `RingService.kt` / `Ringing.kt` | Servicio en primer plano que suena (volumen creciente), vibra y muestra la notificación de pantalla completa con Posponer y Detener; se pospone solo tras «Silenciar tras». `Ringing` guarda lo que suena y qué hacen Posponer y Detener. |
 | `RingActivity.kt` | La alarma sonando sobre la pantalla de bloqueo. |
@@ -25,7 +25,7 @@ Reglas:
 
 ## Ajustes compartidos (módulo `familia/`)
 `android/familia` trae los Ajustes que toda la familia copia de Stone: Temas y personalización (`LookPage`: vista previa,
-tema, acento con «Mío», tamaño de letra, icono), Pantalla inmersiva, Idioma, Modo MCP, Opiniones y sugerencias (con
+tema, acento con «Mío», tamaño de letra, icono), Pantalla inmersiva, Idioma, Conexión IPC con Gateway Hub, Opiniones y sugerencias (con
 «Agitar para reportar» y captura) y «Sobre Reloj». El tema de la app lo envuelve con `FamiliaHost` y le pasa sus colores;
 Ajustes pinta `FamiliaSettingsRows` y abre `FamiliaPageScreen`. **No se edita aquí**: el original vive en Inicio
 (`laucher-mcp/android/familia`) y se copia con `python3 tools/sync_familia.py`. Sus pruebas corren con

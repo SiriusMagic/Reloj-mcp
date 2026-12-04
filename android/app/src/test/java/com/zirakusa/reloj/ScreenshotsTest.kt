@@ -162,7 +162,7 @@ class ScreenshotsTest {
         state.page = Page.SETTINGS
         compose.onNodeWithText("Días festivos (Ecuador)").performClick()
         assertTrue(state.skipHolidays)
-        compose.onNodeWithText("Modo MCP").assertExists()
+        compose.onNodeWithText("Conexión IPC con Gateway Hub").assertExists()
         shot("settings")
         // The family's settings from Stone (module familia).
         listOf("Pantalla inmersiva", "Idioma", "Opiniones y sugerencias", "Sobre Reloj").forEach { compose.onNodeWithText(it).performScrollTo().assertExists() }
