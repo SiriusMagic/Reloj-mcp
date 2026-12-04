@@ -1,6 +1,7 @@
 package com.zirakusa.reloj.ui.screens
 
 import androidx.compose.foundation.background
+import com.zirakusa.familia.hub.HubIpc
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,8 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zirakusa.reloj.R
 import com.zirakusa.reloj.data.Settings
-import com.zirakusa.reloj.mcp.McpMode
-import com.zirakusa.reloj.mcp.RelayLink
 import com.zirakusa.reloj.ui.ClockState
 import com.zirakusa.reloj.ui.Page
 import com.zirakusa.reloj.ui.theme.ClockColors
@@ -68,12 +67,7 @@ import androidx.compose.runtime.setValue
         Group { SwitchItem(stringResource(R.string.timer_sound), null, state.timerSound, onChange = state::changeTimerSound) }
         Caption(stringResource(R.string.tab_stopwatch))
         Group { SwitchItem(stringResource(R.string.stopwatch_sound), null, state.stopwatchSound, onChange = state::changeStopwatchSound) }
-        val status = when {
-            !McpMode.remote -> stringResource(R.string.mcp_status_off)
-            McpMode.state == RelayLink.State.ONLINE -> stringResource(R.string.mcp_online)
-            McpMode.state == RelayLink.State.CONNECTING -> stringResource(R.string.mcp_connecting)
-            else -> stringResource(R.string.mcp_offline)
-        }
-        FamiliaSettingsRows({ page = it }, FamiliaMcp(McpMode.remote, status, openArka))
+        val status = stringResource(if (HubIpc.enabled) com.zirakusa.familia.R.string.familia_hub_status_on else R.string.mcp_status_off)
+        FamiliaSettingsRows({ page = it }, FamiliaMcp(HubIpc.enabled, status, ipc = true) { page = FamiliaPage.HUB })
     }
 }

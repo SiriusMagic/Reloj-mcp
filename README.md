@@ -20,17 +20,17 @@ de Stone, Luma, Calculadora, Notas, Filem y Nivel: tu IA (Claude, ChatGPT…) pu
   anillo con lo que falta, pausa, +1:00 y su propio sonido (campana).
 - **Cronómetro:** centésimas, vueltas (la más rápida y la más lenta marcadas).
 - **Ajustes:** Días festivos (Ecuador), subir el volumen poco a poco, Silenciar tras, sonidos del temporizador y del
-  cronómetro, **Modo MCP**, Temas (Sistema, Claro, Oscuro, Negro y color de acento), privacidad y versión.
-- **Modo MCP:** `clock_alarms`, `clock_next_alarm`, `clock_world_time` y, con token de lectura y escritura,
-  `clock_alarm_create`, `clock_alarm_enable`, `clock_alarm_delete`. Mismo relay y Gateway Hub (módulo `clock_`) que las
+  cronómetro, **Conexión IPC con Gateway Hub**, Temas (Sistema, Claro, Oscuro, Negro y color de acento), privacidad y versión.
+- **Herramientas para Arka (IPC firmado):** `clock_alarms`, `clock_next_alarm`, `clock_world_time` y, con acceso de escritura,
+  `clock_alarm_create`, `clock_alarm_enable`, `clock_alarm_delete`. Mismo canal IPC con Gateway Hub (módulo `clock_`) que las
   demás apps.
 - **Resumen para Inicio:** próxima alarma, temporizador y cronómetro en la pantalla «Hoy» de Inicio.
-- Sin anuncios ni estadísticas; internet solo para el Modo MCP (apagado de fábrica).
+- Sin anuncios ni estadísticas; sin permiso de internet.
 
 - **Órdenes de Android:** «poner alarma» y «poner temporizador» desde el Asistente de la familia o cualquier asistente
   (sin duplicar alarmas).
 
-APK: [`android/Reloj-0.3.0.apk`](android/Reloj-0.3.0.apk) (`com.zirakusa.reloj`, firmado como Stone y Gateway Hub).
+APK: [`android/Reloj-0.8.0.apk`](android/Reloj-0.8.0.apk) (`com.zirakusa.reloj`, firmado como Stone y Gateway Hub).
 Para «Añadir nuevo» con Filem hace falta Filem 0.3.0 o posterior.
 
 ## Compilar y probar

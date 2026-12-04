@@ -1,6 +1,4 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Modo MCP through the relay, only when the user turns it on (off by default). -->
-    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Alarms: ring at the exact minute, also in Doze and after a restart, over the lock screen. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
