@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Familia: shared settings taken from Stone. Edit only in Inicio (laucher-mcp) and sync. -->
+<!-- Familia: shared settings taken from Stone. Edit only in Arka (gateway-hub-mcp) and sync. -->
 <resources>
     <string name="familia_section_look">Personalização</string>
     <string name="familia_section_system">Sistema</string>

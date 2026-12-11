@@ -39,7 +39,7 @@ android {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21) } }
 
 dependencies {
-    // Ajustes compartidos de la familia (de Stone): ver familia/ y FAMILIA.md de Inicio.
+    // Ajustes compartidos de la familia (de Stone): ver familia/; el original vive en Arka (gateway-hub-mcp).
     implementation(project(":familia"))
     implementation(platform("androidx.compose:compose-bom:2026.06.01"))
     implementation("androidx.activity:activity-compose:1.13.0")

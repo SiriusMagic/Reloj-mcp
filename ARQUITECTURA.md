@@ -27,6 +27,6 @@ Reglas:
 `android/familia` trae los Ajustes que toda la familia copia de Stone: Temas y personalización (`LookPage`: vista previa,
 tema, acento con «Mío», tamaño de letra, icono), Pantalla inmersiva, Idioma, Conexión IPC con Gateway Hub, Opiniones y sugerencias (con
 «Agitar para reportar» y captura) y «Sobre Reloj». El tema de la app lo envuelve con `FamiliaHost` y le pasa sus colores;
-Ajustes pinta `FamiliaSettingsRows` y abre `FamiliaPageScreen`. **No se edita aquí**: el original vive en Inicio
-(`laucher-mcp/android/familia`) y se copia con `python3 tools/sync_familia.py`. Sus pruebas corren con
+Ajustes pinta `FamiliaSettingsRows` y abre `FamiliaPageScreen`. **No se edita aquí**: el original vive en Arka
+(`gateway-hub-mcp/android/familia`) y se copia con su `python3 tools/sync_familia.py`. Sus pruebas corren con
 `:app:testDebugUnitTest`.
