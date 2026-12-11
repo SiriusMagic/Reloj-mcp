@@ -1,0 +1,7 @@
+{
+  "_nota": "Ficha de la app en Store (Acerca de esta app). La escribe el desarrollador; Store la muestra tal cual. clasificacion.edad: 3 (Todos), 10, 13 (Adolescentes) o 17; Store la muestra como indicada por el desarrollador. También puedes añadir etiquetas, lanzamiento (AAAA-MM-DD) y seguridad (comparte, recopila, cifrado), como en Stone.",
+  "ofrecidaPor": "SiriusMagic",
+  "clasificacion": {
+    "edad": 3
+  }
+}
