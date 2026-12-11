@@ -3,7 +3,7 @@
 Reloj, alarmas, reloj mundial, temporizador y cronómetro para Android, en negro con acento naranja. Parte de la familia
 de Stone, Luma, Calculadora, Notas, Filem y Nivel: tu IA (Claude, ChatGPT…) puede **leer y crear tus alarmas** por MCP.
 
-## Estado (0.3.0)
+## Estado (0.8.0)
 
 - **Alarma:** lista con interruptor y «lun a vie. La alarma sonará en 1 día»; tocar edita, mantener elimina.
   «Agregar alarma» con ruedas (12 o 24 h según el teléfono), Repetir (días), Sonar en fecha específica (ruedas de mes,
