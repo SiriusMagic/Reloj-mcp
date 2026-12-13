@@ -17,7 +17,7 @@
     <string name="pm">PM</string>
     <string name="hour">Hour</string>
     <string name="minute">Minute</string>
-    <string name="no_alarms">No alarms yet. Tap + to add one.</string>
+    <string name="no_alarms">Set one and choose the time, the days and the sound.</string>
     <string name="alarm">Alarm</string>
     <string name="add_alarm">Add alarm</string>
     <string name="edit_alarm">Edit alarm</string>
@@ -144,4 +144,11 @@
     <string name="icon_pixel">Pixel</string>
     <string name="icon_hint">Changes the home-screen icon. Some launchers take a few seconds to show it.</string>
     <string name="mcp_no_arka">Install Arka to turn MCP mode on.</string>
+    <string name="no_alarms_title">No alarms yet</string>
+    <string name="no_cities_title">Only your time</string>
+    <string name="no_cities">Add a city to see its time next to yours.</string>
+    <string name="add_city">Add city</string>
+    <string name="no_city_found">No city matches “%1$s”</string>
+    <string name="no_city_found_hint">Try another name, without accents or with the country.</string>
+    <string name="timer_zero">Choose at least 1 second.</string>
 </resources>

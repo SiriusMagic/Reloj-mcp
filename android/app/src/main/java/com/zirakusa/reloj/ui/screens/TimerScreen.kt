@@ -44,6 +44,7 @@ import com.zirakusa.reloj.data.Preset
 import com.zirakusa.reloj.ui.ClockState
 import com.zirakusa.reloj.ui.Page
 import com.zirakusa.reloj.ui.theme.ClockColors
+import com.zirakusa.familia.ui.FamiliaFieldError
 
 /** «Temporizador»: wheels and the saved timers while idle; the ring counting down while it runs. */
 @Composable fun TimerScreen(state: ClockState) = Column(Modifier.fillMaxSize()) {
@@ -83,7 +84,10 @@ import com.zirakusa.reloj.ui.theme.ClockColors
 @Composable private fun Idle(state: ClockState) {
     var removing by remember { mutableStateOf<Preset?>(null) }
     LazyColumn(Modifier.fillMaxSize()) {
-        item { DurationWheels(state.lastTimer, state::changeLastTimer) }
+        item {
+            DurationWheels(state.lastTimer, state::changeLastTimer)
+            FamiliaFieldError(if (Preset.validDuration(state.lastTimer)) null else stringResource(R.string.timer_zero), Modifier.padding(horizontal = 28.dp))
+        }
         items(state.presets) { p ->
             Row(Modifier.fillMaxWidth().combinedClickable(onClick = { state.startTimer(p.ms, p.name) }, onLongClick = { removing = p })
                 .padding(horizontal = 28.dp, vertical = 20.dp)) {
@@ -131,6 +135,7 @@ import com.zirakusa.reloj.ui.theme.ClockColors
         Box(Modifier.weight(1f)) {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                 DurationWheels(ms) { ms = it }
+                FamiliaFieldError(if (Preset.validDuration(ms)) null else stringResource(R.string.timer_zero), Modifier.padding(horizontal = 8.dp))
                 Group(Modifier.padding(top = 16.dp)) { Item(stringResource(R.string.timer_name), name.ifBlank { stringResource(R.string.timer_name_auto) }) { naming = true } }
             }
             MainButton(stringResource(R.string.save), Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)) {

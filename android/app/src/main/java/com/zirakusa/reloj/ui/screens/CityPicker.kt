@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -42,6 +43,7 @@ import com.zirakusa.reloj.data.Format
 import com.zirakusa.reloj.ui.ClockState
 import com.zirakusa.reloj.ui.Page
 import com.zirakusa.reloj.ui.theme.ClockColors
+import com.zirakusa.familia.ui.FamiliaEmptyState
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -59,6 +61,7 @@ import java.util.Locale
     val at = state.now.toInstant()
     Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize().padding(start = 20.dp, end = 36.dp), list) {
+            if (found.isEmpty()) item { FamiliaEmptyState(Icons.Outlined.SearchOff, stringResource(R.string.no_city_found, query.trim()), stringResource(R.string.no_city_found_hint)) }
             groups.forEach { (letter, cities) ->
                 item(key = "h$letter") { if (query.isBlank()) Text(letter.toString(), Modifier.padding(start = 20.dp, top = 12.dp), color = ClockColors.Muted) }
                 cities.forEach { city -> item(key = city.id) { CityRow(city, country(city.country), at) { state.addCity(city) } } }

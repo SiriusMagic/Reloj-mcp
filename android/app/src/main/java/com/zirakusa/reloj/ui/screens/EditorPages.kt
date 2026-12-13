@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,10 +31,12 @@ import androidx.compose.ui.unit.sp
 import com.zirakusa.reloj.R
 import com.zirakusa.reloj.data.Alarm
 import com.zirakusa.reloj.data.Sound
+import com.zirakusa.reloj.data.SoundAdd
 import com.zirakusa.reloj.data.SoundKind
 import com.zirakusa.reloj.data.Vibration
 import com.zirakusa.reloj.ui.AppActions
 import com.zirakusa.reloj.ui.theme.ClockColors
+import com.zirakusa.familia.ui.FamiliaFieldError
 
 /** «Repetir»: the days of the week, in the phone's order. */
 @Composable fun RepeatPage(alarm: Alarm, change: ((Alarm) -> Alarm) -> Unit, onBack: () -> Unit) = Sheet(stringResource(R.string.repeat), onBack = onBack) {
@@ -53,6 +56,8 @@ import com.zirakusa.reloj.ui.theme.ClockColors
 /** «Sonido de la alarma»: «Añadir nuevo» (Filem, or another file app), the user's sounds, silence and the phone's tones. */
 @Composable fun SoundPage(current: Sound, actions: AppActions, onPick: (Sound) -> Unit, onBack: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
+    /** Why the last «Añadir nuevo» brought nothing (shown right under it), or null. */
+    var problem by remember { mutableStateOf<Int?>(null) }
     val custom = remember(revision) { actions.sounds.custom() }
     val system = remember { actions.sounds.system() }
     DisposableEffect(Unit) { onDispose { actions.sounds.stop() } }
@@ -62,11 +67,12 @@ import com.zirakusa.reloj.ui.theme.ClockColors
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Caption(stringResource(R.string.your_sounds))
             Group {
-                Row(Modifier.fillMaxWidth().clickable { actions.addSound { s -> if (s != null) { revision++; pick(s) } } }.padding(horizontal = 20.dp, vertical = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable { problem = null; actions.addSound { r -> problem = soundProblem(r); if (r is SoundAdd.Added) { revision++; pick(r.sound) } } }
+                    .padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.add_new), Modifier.weight(1f), fontSize = 18.sp)
                     Icon(Icons.Outlined.Add, null, tint = ClockColors.Text)
                 }
+                FamiliaFieldError(problem?.let { stringResource(it) }, Modifier.padding(start = 16.dp, end = 20.dp, bottom = 12.dp))
                 custom.forEach { s ->
                     Divider()
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -86,6 +92,13 @@ import com.zirakusa.reloj.ui.theme.ClockColors
             }
         }
     }
+}
+
+/** The text under «Añadir nuevo» for how it ended (null: it worked or nothing was chosen). */
+fun soundProblem(result: SoundAdd): Int? = when (result) {
+    SoundAdd.Failed -> R.string.sound_failed
+    SoundAdd.NoFileApp -> R.string.no_file_app
+    is SoundAdd.Added, SoundAdd.Cancelled -> null
 }
 
 @Composable private fun defaultLabel(actions: AppActions) =

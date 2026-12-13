@@ -12,11 +12,13 @@ import com.zirakusa.reloj.data.Repeat
 import com.zirakusa.reloj.data.Schedule
 import com.zirakusa.reloj.data.Settings
 import com.zirakusa.reloj.data.Sound
+import com.zirakusa.reloj.data.SoundAdd
 import com.zirakusa.reloj.data.SoundFiles
 import com.zirakusa.reloj.data.SoundKind
 import com.zirakusa.reloj.data.Stopwatch
 import com.zirakusa.reloj.data.Until
 import com.zirakusa.reloj.data.Vibration
+import com.zirakusa.reloj.ui.screens.soundProblem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -173,5 +175,16 @@ class ClockMathTest {
             SummaryLines.lines(alarms, CountDown.start(300_000, ms), Stopwatch().start(ms - 12_000), now, { false }, t, time))
         assertEquals(listOf("En pausa: 01:00"), SummaryLines.lines(emptyList(), CountDown.start(60_000, ms).pause(ms), Stopwatch(), now, { false }, t, time))
         assertTrue(SummaryLines.lines(listOf(Alarm(hour = 7, enabled = false)), CountDown(), Stopwatch(), now, { false }, t, time).isEmpty())
+    }
+
+    /** The timer wheels can show 00:00:00: that is marked under them, as is a sound «Añadir nuevo» could not bring. */
+    @Test fun inlineErrors() {
+        assertFalse(Preset.validDuration(0)); assertFalse(Preset.validDuration(999))
+        assertTrue(Preset.validDuration(1000)); assertTrue(Preset.validDuration(CountDown.MAX))
+        assertFalse(Preset.validDuration(CountDown.MAX + 1000))
+        assertEquals(R.string.sound_failed, soundProblem(SoundAdd.Failed))
+        assertEquals(R.string.no_file_app, soundProblem(SoundAdd.NoFileApp))
+        assertNull(soundProblem(SoundAdd.Cancelled))
+        assertNull(soundProblem(SoundAdd.Added(Sound(SoundKind.CUSTOM, "file:///sounds/a.mp3", "a"))))
     }
 }
