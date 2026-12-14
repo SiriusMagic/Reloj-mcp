@@ -30,6 +30,7 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.zirakusa.reloj.data.Sound
+import com.zirakusa.reloj.data.SoundAdd
 import com.zirakusa.reloj.data.SharedValues
 import com.zirakusa.reloj.data.Vibration
 import com.zirakusa.reloj.mcp.McpMode
@@ -57,17 +58,17 @@ class MainActivity : ComponentActivity() {
     private lateinit var state: ClockState
     private val preview by lazy { Player(this) }
     private val tone by lazy { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }.getOrNull() }
-    private var soundPicked: ((Sound?) -> Unit)? = null
+    private var soundPicked: ((SoundAdd) -> Unit)? = null
     private var asked = 0
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { asked++; checkIssues() }
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         val done = soundPicked.also { soundPicked = null } ?: return@registerForActivityResult
-        if (uri == null) { done(null); return@registerForActivityResult }
+        if (uri == null) { done(SoundAdd.Cancelled); return@registerForActivityResult }
         lifecycleScope.launch {
             val sound = withContext(Dispatchers.IO) { Sounds.import(this@MainActivity, uri) }
-            if (sound == null) Toast.makeText(this@MainActivity, R.string.sound_failed, Toast.LENGTH_LONG).show()
-            done(sound)
+            // A file it cannot use is said on the sound page, under «Añadir nuevo» (not only in a toast).
+            done(if (sound == null) SoundAdd.Failed else SoundAdd.Added(sound))
         }
     }
 
@@ -156,7 +157,7 @@ class MainActivity : ComponentActivity() {
      * «Añadir nuevo»: our Filem opens when it is installed; otherwise the phone offers the file apps it has (or its own
      * document picker). The chosen file is copied into Reloj.
      */
-    private fun addSound(done: (Sound?) -> Unit) {
+    private fun addSound(done: (SoundAdd) -> Unit) {
         preview.stop()
         soundPicked = done
         val pick = Intent(Intent.ACTION_GET_CONTENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE)
@@ -167,7 +168,7 @@ class MainActivity : ComponentActivity() {
             else -> Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE)
         }
         try { picker.launch(intent) } catch (_: ActivityNotFoundException) {
-            soundPicked = null; done(null); Toast.makeText(this, R.string.no_file_app, Toast.LENGTH_LONG).show()
+            soundPicked = null; done(SoundAdd.NoFileApp)
         }
     }
 

@@ -1,3 +1,11 @@
+## Sin publicar
+
+- **Alarma vacía:** dice qué hacer y trae el botón «Agregar alarma», en vez de una línea gris.
+- **Reloj mundial sin ciudades:** explica para qué es la lista, con «Agregar ciudad».
+- **Seleccionar ciudad:** si la búsqueda no encuentra nada, lo dice y sugiere otra forma de buscar.
+- **Sonido, «Añadir nuevo»:** si el archivo no sirve o no hay app de archivos, el aviso queda justo debajo (ya no solo un mensaje que se va).
+- **Temporizador:** con las ruedas en 00:00:00 aparece «Elige al menos 1 segundo» bajo las ruedas (también al agregar uno).
+
 # Reloj 0.8.0: conexión IPC con Gateway Hub
 
 - **Sin Modo MCP, relay ni tokens:** las herramientas de Reloj solo llegan a **Arka (Gateway Hub)** por IPC nativo de

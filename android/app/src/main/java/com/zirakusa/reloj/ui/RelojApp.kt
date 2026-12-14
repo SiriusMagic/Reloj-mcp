@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zirakusa.reloj.R
 import com.zirakusa.reloj.data.Sound
+import com.zirakusa.reloj.data.SoundAdd
 import com.zirakusa.reloj.data.Vibration
 import com.zirakusa.reloj.ui.screens.AlarmEditor
 import com.zirakusa.reloj.ui.screens.AlarmsScreen
@@ -64,8 +65,8 @@ enum class Issue(val title: Int, val text: Int) {
 /** What the screens ask of the phone (the activity gives the real ones; tests leave the defaults). */
 class AppActions(
     val sounds: SoundSource = object : SoundSource {},
-    /** «Añadir nuevo»: Filem when installed, otherwise the phone's file apps; null when nothing usable came back. */
-    val addSound: ((Sound?) -> Unit) -> Unit = {},
+    /** «Añadir nuevo»: Filem when installed, otherwise the phone's file apps; how it ended goes to the callback. */
+    val addSound: ((SoundAdd) -> Unit) -> Unit = {},
     val feel: (Vibration) -> Unit = {},
     val tick: () -> Unit = {},
     val alarmSaved: () -> Unit = {},

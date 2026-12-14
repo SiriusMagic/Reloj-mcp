@@ -102,6 +102,14 @@ class AlarmStore(private val kv: KeyValues) {
     private companion object { const val KEY = "alarms" }
 }
 
+/** How «Añadir nuevo» ended: the sound copied into Reloj, nothing chosen, a file it could not use, or no app to pick one. */
+sealed interface SoundAdd {
+    data class Added(val sound: Sound) : SoundAdd
+    data object Cancelled : SoundAdd
+    data object Failed : SoundAdd
+    data object NoFileApp : SoundAdd
+}
+
 /** Names of the sounds the user adds (pure, with tests). */
 object SoundFiles {
     const val MAX_BYTES = 50L * 1024 * 1024

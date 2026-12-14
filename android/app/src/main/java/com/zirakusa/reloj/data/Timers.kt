@@ -79,6 +79,8 @@ object Format {
 data class Preset(val name: String, val ms: Long) {
     companion object {
         const val NAME_MAX = 30
+        /** A timer needs at least one second (the wheels can show 00:00:00); the editors say so under the wheels. */
+        fun validDuration(ms: Long) = ms in 1000..CountDown.MAX
         val DEFAULTS = listOf(Preset("Reunión", 20 * 60_000L), Preset("Sueño", 10 * 60_000L), Preset("Ejercicio", 15 * 60_000L))
         fun parse(text: String): List<Preset> = runCatching {
             val a = JSONArray(text)

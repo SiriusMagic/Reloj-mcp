@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -42,6 +44,7 @@ import com.zirakusa.reloj.data.Format
 import com.zirakusa.reloj.ui.ClockState
 import com.zirakusa.reloj.ui.Page
 import com.zirakusa.reloj.ui.theme.ClockColors
+import com.zirakusa.familia.ui.FamiliaEmptyState
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -66,6 +69,11 @@ import kotlin.math.sin
                 val zone = TimeZone.getTimeZone(now.zone).getDisplayName(TimeZone.getTimeZone(now.zone).inDaylightTime(java.util.Date.from(now.toInstant())), TimeZone.LONG, l)
                 Text("${DateTimeFormatter.ofPattern("EEE, d MMM", l).format(now).replace(".", "")}    $zone", Modifier.fillMaxWidth().padding(bottom = 24.dp),
                     color = ClockColors.Muted, fontSize = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+            // No other city yet: what this list is for, with the same «Agregar» as the + on top.
+            if (state.cities.isEmpty()) item {
+                FamiliaEmptyState(Icons.Outlined.Public, stringResource(R.string.no_cities_title), stringResource(R.string.no_cities),
+                    actionLabel = stringResource(R.string.add_city)) { state.page = Page.CITIES }
             }
             items(state.cities, key = { it.id }) { city ->
                 val there = now.withZoneSameInstant(ZoneId.of(city.zone))

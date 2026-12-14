@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
@@ -39,6 +41,7 @@ import com.zirakusa.reloj.ui.ClockState
 import com.zirakusa.reloj.ui.Issue
 import com.zirakusa.reloj.ui.Page
 import com.zirakusa.reloj.ui.theme.ClockColors
+import com.zirakusa.familia.ui.FamiliaEmptyState
 
 /** «Alarma»: every alarm with its switch and when it rings; tap to edit, hold to delete. */
 @Composable fun AlarmsScreen(state: ClockState, actions: AppActions) {
@@ -46,8 +49,9 @@ import com.zirakusa.reloj.ui.theme.ClockColors
     Column(Modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_alarms), state::newAlarm) { state.page = Page.SETTINGS }
         state.issue?.let { IssueCard(it) { actions.fix(it) } }
-        if (state.alarms.isEmpty()) Text(stringResource(R.string.no_alarms), Modifier.fillMaxWidth().padding(32.dp), color = ClockColors.Muted, fontSize = 16.sp)
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 28.dp)) {
+        if (state.alarms.isEmpty()) FamiliaEmptyState(Icons.Outlined.Alarm, stringResource(R.string.no_alarms_title), stringResource(R.string.no_alarms),
+            Modifier.weight(1f), stringResource(R.string.add_alarm), state::newAlarm)
+        else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 28.dp)) {
             items(state.alarms, key = { it.id }) { alarm ->
                 AlarmRow(state, alarm, onClick = { state.edit(alarm) }, onLong = { deleting = alarm })
                 HorizontalDivider(color = ClockColors.Chip)

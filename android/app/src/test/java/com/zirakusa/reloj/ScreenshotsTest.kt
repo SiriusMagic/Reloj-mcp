@@ -13,6 +13,7 @@ import com.zirakusa.reloj.data.AlarmStore
 import com.zirakusa.reloj.data.Cities
 import com.zirakusa.reloj.data.MapValues
 import com.zirakusa.reloj.data.Sound
+import com.zirakusa.reloj.data.SoundAdd
 import com.zirakusa.reloj.data.SoundKind
 import com.zirakusa.reloj.ui.AppActions
 import com.zirakusa.reloj.ui.ClockState
@@ -68,6 +69,22 @@ class ScreenshotsTest {
         store.save(Alarm(hour = 6, minute = 30, enabled = false))
         store.save(Alarm(hour = 13, minute = 30, days = DayOfWeek.entries.toSet(), label = "Almuerzo"))
         state.reload()
+    }
+
+    /** «Estados y errores»: no alarms says what to do, with its button; a sound file it cannot use and a 0 s timer are said in place. */
+    @Test fun emptyAndInlineErrors() {
+        val failing = AppActions(sounds = tones, addSound = { it(SoundAdd.Failed) })
+        compose.setContent { ClockTheme(state.themeMode, state.accent) { RelojApp(state, failing, ticking = false) } }
+        compose.onNodeWithText("Aún no hay alarmas").assertExists()
+        shot("alarms-empty")
+        compose.onNodeWithText("Agregar alarma").performClick()
+        assertEquals(Page.EDITOR, state.page)
+        compose.onNodeWithText("Sonido de la alarma").performClick()
+        compose.onNodeWithText("Añadir nuevo").performClick()
+        compose.onNodeWithText("No se pudo usar ese archivo (¿es un audio de menos de 50 MB?).").assertExists()
+        shot("sound-failed")
+        state.closeEditor(); state.tab = Tab.TIMER; state.changeLastTimer(0)
+        compose.onNodeWithText("Elige al menos 1 segundo.").assertExists()
     }
 
     @Test fun alarmsAndEditor() {
