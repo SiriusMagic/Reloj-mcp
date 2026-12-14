@@ -1,4 +1,4 @@
-## Sin publicar
+# Reloj 0.8.1: estados y errores
 
 - **Alarma vacía:** dice qué hacer y trae el botón «Agregar alarma», en vez de una línea gris.
 - **Reloj mundial sin ciudades:** explica para qué es la lista, con «Agregar ciudad».
