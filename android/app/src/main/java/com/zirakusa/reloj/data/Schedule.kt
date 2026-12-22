@@ -49,6 +49,16 @@ object Schedule {
      * «Saltar la próxima» (the upcoming-alarm notice): a repeating alarm skips only its next ring and goes on; a one-off
      * alarm goes off; a snoozed one stops snoozing. Null when it would not ring anyway.
      */
+    /**
+     * Where a skipped ring goes when the alarm's time changes: the same day at the new time, so «Saltar la próxima»
+     * still skips that day. Unchanged time (or no skip): the same instant.
+     */
+    fun moveSkip(old: Alarm, new: Alarm, zone: java.time.ZoneId): Long {
+        if (old.skipAt <= 0 || (old.hour == new.hour && old.minute == new.minute)) return old.skipAt
+        val day = java.time.Instant.ofEpochMilli(old.skipAt).atZone(zone).toLocalDate()
+        return day.atTime(new.hour, new.minute).atZone(zone).toInstant().toEpochMilli()
+    }
+
     fun skipNext(alarm: Alarm, now: ZonedDateTime, holiday: (LocalDate) -> Boolean = { false }): Alarm? {
         val at = next(alarm, now, holiday) ?: return null
         if (alarm.snoozedUntil > now.toInstant().toEpochMilli()) return alarm.dismissed()

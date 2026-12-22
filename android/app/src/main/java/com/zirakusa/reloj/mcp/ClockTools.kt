@@ -94,8 +94,10 @@ object ClockTools {
         Tool("clock_alarm_skip_next", "Asks to skip only the next ring of an alarm (due within 24 hours); a repeating alarm goes on afterwards.$ASKS", true,
             schema(listOf("id"), id)),
         Tool("clock_alarm_dismiss", "Asks to end the running snooze of an alarm.$ASKS", true, schema(listOf("id"), id)),
-        Tool("clock_timer_start", "Starts the timer (only one: it replaces a running one).", true,
-            schema(listOf("seconds"), "seconds" to prop("integer", "Length, 1 s to 99 h 59 min 59 s."), "label" to prop("string", "A name, up to 40 characters."))),
+        Tool("clock_timer_start", "Starts the timer, from seconds or from a saved timer (preset). There is only one: if one is running or " +
+            "paused it answers BUSY, unless replace is true.", true,
+            schema(emptyList(), "seconds" to prop("integer", "Length, 1 s to 99 h 59 min 59 s."), "label" to prop("string", "A name, up to 40 characters."),
+                "preset" to prop("string", "The name of a saved timer (instead of seconds)."), "replace" to prop("boolean", "true = replace a running timer."))),
         Tool("clock_timer_pause", "Pauses (true) or resumes (false) the timer.", true, schema(listOf("paused"), "paused" to prop("boolean", "true = pause."))),
         Tool("clock_timer_cancel", "Cancels the timer.", true, schema(emptyList())),
         Tool("clock_city_add", "Adds a city of the catalog to «Reloj mundial» (at the end).", true, schema(listOf("city"), city)),
@@ -130,7 +132,8 @@ object ClockTools {
             "clock_alarm_enable" -> {
                 val enabled = args.opt("enabled") as? Boolean ?: throw ToolFailure("BAD_ARGUMENT", "enabled must be true or false.")
                 val alarm = find(args, data)
-                if (enabled) JSONObject().put("alarm", describe(data.save(alarm.copy(enabled = true, snoozedUntil = 0, snoozed = 0, skipAt = 0)), now, data))
+                // Switching on only touches an alarm that is off; a running snooze or a confirmed skip stays as it is.
+                if (enabled) JSONObject().put("alarm", describe(if (alarm.enabled) alarm else data.save(alarm.copy(enabled = true)), now, data))
                 else ask(data, AskKind.DISABLE, listOf(alarm.id), ms)
             }
             "clock_alarm_delete" -> ask(data, AskKind.DELETE, ids(args, data), ms)
@@ -146,10 +149,17 @@ object ClockTools {
                 ask(data, AskKind.DISMISS, listOf(alarm.id), ms)
             }
             "clock_timer_start" -> {
-                val seconds = int(args, "seconds")?.takeIf { it in 1..CountDown.MAX / 1000 }
-                    ?: throw ToolFailure("BAD_ARGUMENT", "seconds must be an integer from 1 to ${CountDown.MAX / 1000}.")
-                val label = if (!args.has("label")) "" else (args.opt("label") as? String)?.trim()?.takeIf { it.length <= 40 }
+                val replace = if (!args.has("replace")) false else args.opt("replace") as? Boolean ?: throw ToolFailure("BAD_ARGUMENT", "replace must be true or false.")
+                val preset = if (!args.has("preset")) null else (args.opt("preset") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: throw ToolFailure("BAD_ARGUMENT", "preset must be the name of a saved timer.")
+                if (preset != null && args.has("seconds")) throw ToolFailure("BAD_ARGUMENT", "Use seconds or preset, not both.")
+                val saved = preset?.let { name -> data.settings.presets.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                    ?: throw ToolFailure("NOT_FOUND", "No saved timer «$name».") }
+                val seconds = saved?.let { (it.ms / 1000).toInt() } ?: int(args, "seconds")?.takeIf { it in 1..CountDown.MAX / 1000 }
+                    ?: throw ToolFailure("BAD_ARGUMENT", "seconds must be an integer from 1 to ${CountDown.MAX / 1000}, or give a preset.")
+                val label = saved?.name ?: if (!args.has("label")) "" else (args.opt("label") as? String)?.trim()?.takeIf { it.length <= 40 }
                     ?: throw ToolFailure("BAD_ARGUMENT", "label must be text of up to 40 characters.")
+                if (!data.settings.timer.idle && !replace) throw ToolFailure("BUSY", "A timer is already running or paused; pass replace true to replace it.")
                 data.settings.timer = CountDown.start(seconds * 1000L, ms); data.settings.timerName = label; data.settings.lastTimer = seconds * 1000L
                 data.changed(); timer(data, ms)
             }
@@ -254,7 +264,8 @@ object ClockTools {
         if (args.has("snooze_times")) a = a.copy(snoozeTimes = int(args, "snooze_times")?.takeIf { it == 0 || it in Alarm.SNOOZE_TIMES }
             ?: throw ToolFailure("BAD_ARGUMENT", "snooze_times must be 0 or one of ${Alarm.SNOOZE_TIMES.joinToString()}."))
         if (a.enabled && a.date != null && Schedule.next(a.copy(snoozedUntil = 0), now) == null) throw ToolFailure("BAD_ARGUMENT", "That date and time have already passed.")
-        return a.copy(skipAt = 0, snoozedUntil = if (a.hour != old.hour || a.minute != old.minute) 0 else a.snoozedUntil)
+        // A running snooze and a confirmed «Saltar la próxima» stay: only the person ends them on the phone.
+        return a.copy(skipAt = Schedule.moveSkip(old, a, now.zone))
     }
 
     private fun describe(a: Alarm, now: ZonedDateTime, data: ClockData): JSONObject {
