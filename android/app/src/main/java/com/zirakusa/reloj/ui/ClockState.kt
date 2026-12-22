@@ -50,6 +50,12 @@ sealed interface Undo {
  * stopwatch, the prayer times and the settings. [clock] gives «now» (fixed in tests); [onChanged] reschedules and redraws
  * notices and widgets after a change. The screens only read and call.
  */
+/** What a «poner alarma» order did. */
+enum class AlarmOrder { OPENED, SAVED, ALREADY }
+
+/** What a «poner temporizador» order did. */
+enum class TimerOrder { STARTED, BUSY, BAD }
+
 class ClockState(values: KeyValues, private val clock: () -> ZonedDateTime = ZonedDateTime::now, private val onChanged: () -> Unit = {}) {
     private val settings = Settings(values)
     private val store = AlarmStore(values)
@@ -193,19 +199,35 @@ class ClockState(values: KeyValues, private val clock: () -> ZonedDateTime = Zon
     /** The world-clock widget: tapping it opens its three cities here. */
     fun editWidget(id: Int) { widget = id; widgetCities = WorldWidget.cities(settings.widgetCities(id)); page = Page.WIDGET_CITIES }
 
-    /** «Poner alarma» from another app or an assistant: saved (or the same one turned on) and shown in «Alarmas». */
-    fun alarmFromOrder(hour: Int, minute: Int, label: String?, days: List<Int>?): Alarm? {
-        val alarm = com.zirakusa.reloj.data.Orders.alarm(hour, minute, label, days, store.list()) ?: return null
-        val saved = store.save(alarm.copy(enabled = true))
-        changed(); tab = Tab.ALARMS; page = Page.MAIN
-        return saved
+    /**
+     * «Poner alarma» from another app or an assistant (Android's contract). Without «sin mostrar» ([skipUi] false) the
+     * editor opens filled in and only «Guardar» saves. With it, a new alarm is saved; one already there with the same
+     * time, label and days is left exactly as it is (never switched on or changed). Null when the time is not valid.
+     */
+    fun alarmFromOrder(hour: Int, minute: Int, label: String?, days: List<Int>?, skipUi: Boolean): AlarmOrder? {
+        val found = com.zirakusa.reloj.data.Orders.alarm(hour, minute, label, days, store.list()) ?: return null
+        tab = Tab.ALARMS
+        if (!skipUi) {
+            draft = if (found.existing) found.alarm else found.alarm.copy(snoozeMinutes = settings.defaultSnoozeMinutes, snoozeTimes = settings.defaultSnoozeTimes)
+            editorPage = EditorPage.MAIN; page = Page.EDITOR
+            return AlarmOrder.OPENED
+        }
+        page = Page.MAIN
+        if (found.existing) return AlarmOrder.ALREADY
+        store.save(found.alarm.copy(enabled = true, snoozeMinutes = settings.defaultSnoozeMinutes, snoozeTimes = settings.defaultSnoozeTimes)); changed()
+        return AlarmOrder.SAVED
     }
 
-    /** «Poner temporizador» from another app or an assistant: it starts at once, shown in «Temporizador». */
-    fun timerFromOrder(seconds: Int, label: String?): Boolean {
-        val ms = com.zirakusa.reloj.data.Orders.timer(seconds) ?: return false
-        startTimer(ms, label.orEmpty().take(40)); tab = Tab.TIMER; page = Page.MAIN
-        return true
+    /**
+     * «Poner temporizador» from another app or an assistant: it starts when no timer is running or paused; otherwise
+     * nothing changes ([TimerOrder.BUSY]). Either way «Temporizador» shows.
+     */
+    fun timerFromOrder(seconds: Int, label: String?): TimerOrder {
+        val ms = com.zirakusa.reloj.data.Orders.timer(seconds) ?: return TimerOrder.BAD
+        tab = Tab.TIMER; page = Page.MAIN
+        if (!timer.idle) return TimerOrder.BUSY
+        startTimer(ms, label.orEmpty().take(40))
+        return TimerOrder.STARTED
     }
 
     // «Temporizador»

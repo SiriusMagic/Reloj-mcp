@@ -100,7 +100,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Android's standard orders (FAMILIA.md §10): «poner alarma», «poner temporizador», «ver alarmas», «ver temporizadores».
-     * With «sin mostrar» (EXTRA_SKIP_UI) it only says so and closes. True when Reloj closed itself.
+     * «Poner alarma» without «sin mostrar» (EXTRA_SKIP_UI) opens the editor filled in; with it, it saves a new alarm (one
+     * already there stays as it is), says so and closes. True when Reloj closed itself.
      */
     private fun order(intent: Intent?): Boolean {
         val skip = intent?.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, false) == true
@@ -108,14 +109,24 @@ class MainActivity : ComponentActivity() {
         when (intent?.action) {
             AlarmClock.ACTION_SET_ALARM -> {
                 if (!intent.hasExtra(AlarmClock.EXTRA_HOUR)) { state.newAlarm(); return false }
-                val a = state.alarmFromOrder(intent.getIntExtra(AlarmClock.EXTRA_HOUR, -1), intent.getIntExtra(AlarmClock.EXTRA_MINUTES, 0),
-                    intent.getStringExtra(AlarmClock.EXTRA_MESSAGE), intent.getIntegerArrayListExtra(AlarmClock.EXTRA_DAYS)) ?: return false
-                askNotifications(); message = R.string.order_alarm; arg = a.time
+                val hour = intent.getIntExtra(AlarmClock.EXTRA_HOUR, -1); val minute = intent.getIntExtra(AlarmClock.EXTRA_MINUTES, 0)
+                val done = state.alarmFromOrder(hour, minute, intent.getStringExtra(AlarmClock.EXTRA_MESSAGE),
+                    intent.getIntegerArrayListExtra(AlarmClock.EXTRA_DAYS), skip) ?: return false
+                if (done == com.zirakusa.reloj.ui.AlarmOrder.OPENED) return false          // the person saves (or not) in the editor
+                if (done == com.zirakusa.reloj.ui.AlarmOrder.SAVED) askNotifications()
+                message = if (done == com.zirakusa.reloj.ui.AlarmOrder.SAVED) R.string.order_alarm else R.string.order_alarm_exists
+                arg = "%02d:%02d".format(hour, minute)
             }
             AlarmClock.ACTION_SET_TIMER -> {
                 if (!intent.hasExtra(AlarmClock.EXTRA_LENGTH)) { state.tab = Tab.TIMER; return false }
-                if (!state.timerFromOrder(intent.getIntExtra(AlarmClock.EXTRA_LENGTH, 0), intent.getStringExtra(AlarmClock.EXTRA_MESSAGE))) return false
-                val s = intent.getIntExtra(AlarmClock.EXTRA_LENGTH, 0); message = R.string.order_timer; arg = "%d:%02d".format(s / 60, s % 60)
+                val s = intent.getIntExtra(AlarmClock.EXTRA_LENGTH, 0)
+                when (state.timerFromOrder(s, intent.getStringExtra(AlarmClock.EXTRA_MESSAGE))) {
+                    com.zirakusa.reloj.ui.TimerOrder.BAD -> return false
+                    // Never replaces a running timer: it says so and stays on «Temporizador», even with «sin mostrar».
+                    com.zirakusa.reloj.ui.TimerOrder.BUSY -> { Toast.makeText(this, R.string.order_timer_busy, Toast.LENGTH_LONG).show(); return false }
+                    com.zirakusa.reloj.ui.TimerOrder.STARTED -> Unit
+                }
+                message = R.string.order_timer; arg = "%d:%02d".format(s / 60, s % 60)
             }
             AlarmClock.ACTION_SHOW_ALARMS -> { state.tab = Tab.ALARMS; state.page = Page.MAIN; return false }
             AlarmClock.ACTION_SHOW_TIMERS -> { state.tab = Tab.TIMER; state.page = Page.MAIN; return false }
@@ -124,7 +135,8 @@ class MainActivity : ComponentActivity() {
             AlarmClock.ACTION_DISMISS_ALARM, AlarmClock.ACTION_SNOOZE_ALARM -> { stopOrder(intent.action == AlarmClock.ACTION_SNOOZE_ALARM); return false }
             ACTION_NEW_ALARM -> { state.newAlarm(); return false }
             ACTION_NEW_TIMER -> { state.page = Page.MAIN; state.tab = Tab.TIMER; return false }
-            ACTION_STOPWATCH -> { state.page = Page.MAIN; state.tab = Tab.STOPWATCH; state.toggleStopwatch(); return false }
+            // Only opens «Cronómetro»: the person starts it (no other app can start or pause it).
+            ACTION_STOPWATCH -> { state.page = Page.MAIN; state.tab = Tab.STOPWATCH; return false }
             ACTION_WIDGET_CITIES -> { state.editWidget(intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 0)); return false }
             ACTION_TAB -> {
                 state.page = Page.MAIN; state.clearSelection()
