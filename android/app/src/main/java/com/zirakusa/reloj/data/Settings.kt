@@ -82,8 +82,9 @@ class Settings(private val kv: KeyValues) {
 
 /**
  * Two stores in one: what must be read to ring alarms before the phone is first unlocked after a restart ([device]:
- * alarms and their settings) and everything else ([private]: places, cities, timers, stopwatch, requests from Arka),
- * which Android keeps encrypted until unlock. Before unlock [private] may be unreadable: reads give null, writes are
+ * the alarms, holidays, rising volume, «Silenciar tras», the buttons, the upcoming notice, the snooze of new alarms and
+ * the plan kept for start-up) and everything else ([private], [PRIVATE] and `widget_*`: places, cities, timers,
+ * stopwatch, requests from Arka, look and screensaver), which Android keeps encrypted until unlock. Before unlock [private] may be unreadable: reads give null, writes are
  * dropped. Pure; unit tested.
  */
 class SplitValues(private val device: KeyValues, private val private: KeyValues) : KeyValues {
@@ -97,7 +98,9 @@ class SplitValues(private val device: KeyValues, private val private: KeyValues)
 
     companion object {
         /** What never sits in the device-protected storage. */
-        val PRIVATE = setOf("prayer_config", "prayers", "home_city", "cities", "timer", "timer_name", "last_timer", "presets", "stopwatch", "asks")
+        val PRIVATE = setOf("prayer_config", "prayers", "home_city", "cities", "timer", "timer_name", "last_timer", "presets", "stopwatch", "asks",
+            "theme", "accent", "analog", "dream_analog", "dream_night", "timer_sound", "timer_tone", "timer_vibrate", "timer_lock",
+            "stopwatch_sound", "week_start")
         fun isPrivate(key: String) = key in PRIVATE || key.startsWith("widget_")
     }
 }
@@ -122,19 +125,31 @@ class SharedValues(context: android.content.Context) : KeyValues {
         LockedSafe { storage(app).getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE) },
         LockedSafe { app.getSharedPreferences(PRIVATE_FILE, android.content.Context.MODE_PRIVATE) })
 
-    init {
-        if (!moved && unlocked(app)) synchronized(Companion) {
-            if (!moved) { runCatching { split.migrate(storage(app).getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE).all.keys.toList()) }; moved = true }
-        }
-    }
+    init { if (!moved) migrate(app) }
 
-    private companion object {
+    companion object {
+        /**
+         * Once the phone is unlocked, moves the values older versions kept in the device-protected file to the private
+         * one. Does nothing while locked (tried again next time). True when it ran.
+         */
+        fun migrate(context: android.content.Context): Boolean {
+            val app = context.applicationContext
+            if (!unlocked(app)) return false
+            synchronized(this) {
+                val device = storage(app).getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE)
+                val split = SplitValues(LockedSafe { device }, LockedSafe { app.getSharedPreferences(PRIVATE_FILE, android.content.Context.MODE_PRIVATE) })
+                runCatching { split.migrate(device.all.keys.toList()) }
+                moved = true
+            }
+            return true
+        }
+
         const val FILE = "reloj"
         const val PRIVATE_FILE = "reloj_private"
-        @Volatile var moved = false
-        @Volatile var movedFile = false
-        fun unlocked(app: android.content.Context) = app.getSystemService(android.os.UserManager::class.java)?.isUserUnlocked != false
-        fun storage(app: android.content.Context): android.content.Context {
+        @Volatile private var moved = false
+        @Volatile private var movedFile = false
+        private fun unlocked(app: android.content.Context) = app.getSystemService(android.os.UserManager::class.java)?.isUserUnlocked != false
+        private fun storage(app: android.content.Context): android.content.Context {
             val device = app.createDeviceProtectedStorageContext()
             if (!movedFile && unlocked(app)) {
                 synchronized(this) { if (!movedFile) { runCatching { device.moveSharedPreferencesFrom(app, FILE) }; movedFile = true } }

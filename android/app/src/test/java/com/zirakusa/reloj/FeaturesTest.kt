@@ -94,6 +94,29 @@ class FeaturesTest {
         assertEquals("Tokio|Asia/Tokyo", shared.get("cities"))
     }
 
+    /** An older version's device-protected file: after unlock, what ringing does not need moves to the private file. */
+    @Test fun migratesOldValuesAfterUnlock() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val device = app.createDeviceProtectedStorageContext().getSharedPreferences("reloj", android.content.Context.MODE_PRIVATE)
+        val private = app.getSharedPreferences("reloj_private", android.content.Context.MODE_PRIVATE)
+        device.edit().putString("alarms", "[]").putString("ring_minutes", "5").putString("volume_keys", "stop").putString("upcoming", "30")
+            .putString("theme", "LIGHT").putString("accent", "AZUL").putString("cities", "Madrid|Europe/Madrid").putString("prayer_config", "{}")
+            .putString("timer_tone", "{}").putString("week_start", "MONDAY").putString("dream_night", "0").putString("asks", "[]")
+            .putString("widget_3", "x").commit()
+        val users = org.robolectric.Shadows.shadowOf(app.getSystemService(android.os.UserManager::class.java))
+        users.setUserUnlocked(false)
+        assertFalse(com.zirakusa.reloj.data.SharedValues.migrate(app))                   // locked: nothing moves
+        assertEquals("LIGHT", device.getString("theme", null))
+        users.setUserUnlocked(true)
+        assertTrue(com.zirakusa.reloj.data.SharedValues.migrate(app))
+        listOf("theme", "accent", "cities", "prayer_config", "timer_tone", "week_start", "dream_night", "asks", "widget_3").forEach {
+            assertNull(it, device.getString(it, null)); assertNotNull(it, private.getString(it, null))
+        }
+        listOf("alarms", "ring_minutes", "volume_keys", "upcoming").forEach { assertNotNull(it, device.getString(it, null)); assertNull(it, private.getString(it, null)) }
+        val s = Settings(com.zirakusa.reloj.data.SharedValues(app))
+        assertEquals(DayOfWeek.MONDAY, s.weekStart); assertEquals(5, s.ringMinutes); assertEquals(ButtonAction.STOP, s.volumeKeys); assertEquals("LIGHT", s.theme)
+    }
+
     @Test fun upcomingNoticeWindow() {
         val next = now.plusMinutes(45)
         assertTrue(Upcoming.shows(next, now, 60)); assertFalse(Upcoming.shows(next, now, 30)); assertFalse(Upcoming.shows(next, now, 0))
