@@ -17,11 +17,14 @@
 - **Alarma perdida:** si nadie la detiene y ya no quedan posposiciones, queda una notificación «Alarma perdida». También
   al encender el teléfono: si una alarma debía sonar hace 10 min o menos, suena entonces; si hace más (hasta 12 h),
   avisa como perdida. Arka la ve en `clock_alarms` (`missed_at`).
-- **Suena antes de desbloquear tras reiniciar:** solo las alarmas y los ajustes que necesitan para sonar viven en el
-  almacenamiento protegido del dispositivo (arranque directo). El lugar de Oraciones, la ciudad de residencia, las
-  ciudades, los temporizadores, el cronómetro y las peticiones de Arka quedan en el almacenamiento normal, cifrado hasta
-  desbloquear; por eso las alarmas de Oraciones se programan al primer desbloqueo tras reiniciar. Todo se mueve solo a
-  su sitio la primera vez.
+- **Suena antes de desbloquear tras reiniciar:** en el almacenamiento protegido del dispositivo (arranque directo)
+  solo están las alarmas y los ajustes que usan para sonar: festivos, subida de volumen, «Silenciar tras», botones,
+  aviso previo y posponer de las nuevas. Todo lo demás (lugar de Oraciones, ciudad de residencia, ciudades,
+  temporizadores, cronómetro, peticiones de Arka, tema y color, salvapantallas, sonidos y vibración del temporizador y
+  del cronómetro, inicio de semana) queda en el almacenamiento normal, cifrado hasta desbloquear; por eso las alarmas de
+  Oraciones se programan al primer desbloqueo tras reiniciar. Los valores de antes se mueven solos a su sitio al
+  desbloquear. **Los sonidos propios** se guardan dentro de Reloj en el almacenamiento normal: antes del primer
+  desbloqueo, una alarma con sonido propio suena con el tono de alarma predeterminado.
 - **Durante una llamada** suena muy bajo (1/8 del volumen) y sin subir, leyendo solo el modo de audio: sin permiso de
   teléfono.
 - **Botones físicos** (Ajustes › Botones de volumen: Posponer, Detener o Nada; también cámara y auricular) y **botón de
@@ -42,7 +45,11 @@
   bloqueo si lo dejas así (Ajustes › Mostrar en la pantalla de bloqueo). Arka: «¿cuánto le queda al temporizador?»,
   «pon un temporizador de 5 minutos», «pausa el temporizador», «cancela el temporizador» (`clock_timer_status`,
   `clock_timer_start`, `clock_timer_pause`, `clock_timer_cancel`). `clock_timer_start` no reemplaza un temporizador en
-  marcha o en pausa (responde `BUSY`) salvo con `replace: true`.
+  marcha o en pausa (responde `BUSY`) salvo con `replace: true`. **Estas acciones no piden confirmación:**
+  `clock_timer_cancel` cancela el temporizador al momento y `replace: true` reemplaza el que estaba en marcha.
+- *Sin herramienta MCP, con el motivo:* «+1 min» del temporizador (Arka puede pausar, cancelar o poner otro, y el
+  botón está en la notificación y en la pantalla de tiempo agotado) y «Mostrar en la pantalla de bloqueo» (es una
+  decisión de privacidad de la persona: no la cambia una IA).
 - **Tiempo agotado a pantalla completa:** cuánto pasó desde que terminó («−00:12»), **+1 min**, **Repetir** y
   **deslizar hacia arriba para detener**; vibración del temporizador con su interruptor. *Sin herramienta MCP:* es la
   pantalla del temporizador sonando; Arka lo cancela o lo vuelve a poner con `clock_timer_cancel` y `clock_timer_start`.
@@ -50,7 +57,9 @@
   aviso si ya hay uno igual. Arka: «pon el temporizador Sueño» (`clock_timer_start` con `preset`); el icono es solo de
   la pantalla.
 - **Notificación del cronómetro** (Vuelta, Pausar/Reanudar, Reiniciar), **máximo 99 vueltas** y **«Copiar vueltas»** en
-  el menú «más». Arka: «¿qué vueltas llevo?» (`clock_stopwatch_laps`).
+  el menú «más». Arka: «¿qué vueltas llevo?» (`clock_stopwatch_laps`). *Sin herramienta para iniciar, pausar, marcar
+  vuelta o reiniciar el cronómetro:* medir tiempo necesita a la persona delante, y un retraso de la IA falsearía la
+  medida; Arka solo lo lee.
 
 **Escritorio**
 - **Widgets:** reloj con fecha y próxima alarma; **dos zonas** (tu hora y tu ciudad de residencia); **reloj mundial de
@@ -74,6 +83,7 @@
 - **Reordenar ciudades** arrastrando el asa (también con lector de pantalla: Subir/Bajar) y **ciudad de residencia**
   (la eliges tú; Reloj no lee la ubicación). Arka: «añade Madrid al reloj mundial», «quita Tokio», «pon Madrid
   primero», «¿qué ciudades tengo?» (`clock_city_add`, `clock_city_remove`, `clock_city_move`, `clock_cities`).
+  Quitar una ciudad desde Arka (`clock_city_remove`) **pide confirmar en el teléfono**, igual que eliminar una alarma.
 - Atrás en Alarma deja Reloj en segundo plano.
 - *Sin herramienta MCP, con el motivo:* la barra de pestañas, el deslizar con «Deshacer» y la selección son formas de
   tocar la pantalla; Arka hace lo mismo con `clock_alarm_delete` (varias, con confirmación) y `clock_city_*`. La
@@ -84,7 +94,9 @@
 - Ajustes › Mostrar Oraciones añade la pestaña: Fajr, salida del sol, Dhuhr, Asr, Maghrib e Isha **calculados en el
   teléfono** con la posición del sol (9 métodos, Asr estándar o hanafí, regla para latitudes altas), fecha de la Hégira
   ajustable ±2 días y una alarma por oración con minutos antes o después. El lugar se escribe a mano (nombre, latitud y
-  longitud): sin internet ni ubicación. Arka: «¿a qué hora es Maghrib hoy?» (`clock_prayer_times`).
+  longitud): sin internet ni ubicación. Arka: «¿a qué hora es Maghrib hoy?» (`clock_prayer_times`). *Sin herramienta
+  para los ajustes de Oraciones ni para sus alarmas:* el lugar, el método y qué oraciones suenan son decisiones
+  religiosas y personales que se toman en el teléfono; Arka solo lee los horarios.
 
 **La IA no elimina, apaga, salta ni descarta alarmas sin tu confirmación**
 - `clock_alarm_delete` (ahora también con varias), apagar con `clock_alarm_enable`, `clock_alarm_skip_next` y
@@ -92,15 +104,17 @@
   o posterior exige desbloquear, y diálogo en Reloj). Nada cambia hasta que tocas Confirmar; la petición caduca a los
   10 min. Arka puede ver en qué quedó con `clock_confirmation_status`.
 - Encender o editar una alarma no deshace en silencio una posposición ni un «Saltar la próxima» confirmado.
+- Quitar una ciudad del reloj mundial (`clock_city_remove`) también pide confirmar.
 - Lo que Arka sí puede hacer sin confirmar, con acceso de escritura: crear alarmas, encender una apagada y editar
-  hora, días, fecha, etiqueta y posposición (`clock_alarm_update`), lo que cambia cuándo suena; no puede apagarla con
-  esa herramienta.
+  hora, días, fecha, etiqueta y posposición (`clock_alarm_update`), lo que cambia cuándo suena (no puede apagarla con
+  esa herramienta); añadir y ordenar ciudades; y poner, pausar, **cancelar** o **reemplazar** (`replace: true`) el
+  temporizador.
 
 **Permisos y privacidad**
 - No se pide ningún permiso nuevo y sigue **sin permiso de internet**. **Alarmas exactas** (`USE_EXACT_ALARM`, y
   `SCHEDULE_EXACT_ALARM` hasta Android 12L): Reloj es una app de reloj y alarmas; las alarmas, el temporizador y las
   oraciones tienen que sonar al minuto exacto aunque el teléfono duerma, que es justo el uso que Android permite.
-- Los textos de privacidad dicen ahora lo que hace Reloj (IPC con Arka, almacenamiento protegido, sin ubicación); las
+- Los textos de privacidad dicen ahora lo que hace Reloj (IPC con Arka, qué va al almacenamiento protegido, sin ubicación); las
   líneas de «Modo MCP con relay» de la familia ya no se muestran porque Reloj no las usa. Se añade `LICENSE`
   (Apache 2.0), que los términos ya citaban.
 

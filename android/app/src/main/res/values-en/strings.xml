@@ -106,7 +106,7 @@
     <string name="accent_pink">Pink</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_green">Green</string>
-    <string name="privacy_text">Reloj has no ads, analytics, accounts or internet permission. Your alarms, cities, timers, prayer times and sounds are kept only on this phone, out of cloud backups. Only alarms and the settings they need to ring are kept in the device-protected storage, so they ring after a restart before the phone is unlocked; the Prayers place, cities, timers, stopwatch and requests from Arka stay in the normal storage, encrypted until you unlock. Sounds you add are copied inside Reloj. Reloj never reads your location: you type or pick the Prayers place and the home city. Only if you turn on «IPC connection with Gateway Hub» can Arka (the family app with the same signature) use Reloj\'s tools inside the phone, with no servers or public links; Arka cannot delete, switch off, skip or dismiss alarms unless you confirm on the phone.</string>
+    <string name="privacy_text">Reloj has no ads, analytics, accounts or internet permission. Your alarms, cities, timers, prayer times and sounds are kept only on this phone, out of cloud backups. Only alarms and the settings they use to ring (holidays, rising volume, silence after, buttons, upcoming notice and snooze) are kept in the device-protected storage, so they ring after a restart before the phone is unlocked; everything else (Prayers place, cities, timers, stopwatch, requests from Arka, theme, screensaver, your own sounds) stays in the normal storage, encrypted until you unlock. So before the first unlock an alarm with your own sound rings with the default tone. Sounds you add are copied inside Reloj. Reloj never reads your location: you type or pick the Prayers place and the home city. Only if you turn on «IPC connection with Gateway Hub» can Arka (the family app with the same signature) use Reloj\'s tools inside the phone, with no servers or public links; Arka cannot delete, switch off, skip or dismiss alarms, or remove cities, unless you confirm on the phone.</string>
     <string name="hub_link_permission">Link with Gateway Hub</string>
     <string name="mcp_status_off">Off</string>
     <plurals name="days">
@@ -293,4 +293,5 @@
     </plurals>
     <string name="order_alarm_exists">There is already an alarm at %1$s; it is left as it is.</string>
     <string name="order_timer_busy">A timer is already running; nothing changed. Cancel it first if you want another.</string>
+    <string name="ask_remove_city">%1$s asks to remove from the world clock: %2$s</string>
 </resources>

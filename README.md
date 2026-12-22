@@ -17,7 +17,8 @@ de Stone, Luma, Calculadora, Notas, Filem y Nivel: tu IA (Claude, ChatGPT…) pu
   fecha específica, Desactivar una vez suene, Sonido (propios con **Añadir nuevo** o del teléfono), Etiqueta, Posponer y
   Vibrar (7 patrones).
 - **Sonar:** a la hora exacta aunque el teléfono duerma, también **antes de desbloquear tras reiniciar** (solo las
-  alarmas y sus ajustes están en el almacenamiento de arranque directo; lo demás espera al desbloqueo); volumen que
+  alarmas y los ajustes que usan para sonar están en el almacenamiento de arranque directo; lo demás espera al
+  desbloqueo, y una alarma con sonido propio suena con el tono predeterminado hasta el primer desbloqueo); volumen que
   sube poco a poco (muy bajo durante una llamada); Posponer, Detener o deslizar hacia arriba; botones de volumen y
   encendido configurables. **Avisos:** próxima alarma con «Saltar la próxima», pospuesta con «Descartar» y perdida.
 - **Reloj mundial:** analógico ↔ digital al tocarlo, ciudades con diferencia horaria, reordenar arrastrando, ciudad de
@@ -37,9 +38,10 @@ de Stone, Luma, Calculadora, Notas, Filem y Nivel: tu IA (Claude, ChatGPT…) pu
   `clock_confirmation_status`; con escritura `clock_alarm_create`, `clock_alarm_update`, `clock_alarm_enable`,
   `clock_alarm_delete`, `clock_alarm_skip_next`, `clock_alarm_dismiss`, `clock_timer_start`, `clock_timer_pause`,
   `clock_timer_cancel`, `clock_city_add`, `clock_city_remove`, `clock_city_move`. **Eliminar, apagar, saltar y
-  descartar alarmas solo piden**: nada cambia hasta que confirmas en el teléfono. Sin confirmar, Arka puede crear
-  alarmas, encender una apagada y editar hora, días, fecha, etiqueta y posposición (eso cambia cuándo suena), sin
-  deshacer una posposición en curso ni un salto confirmado. No hay herramienta para posponer: solo tiene sentido con la
+  descartar alarmas, y quitar ciudades, solo piden**: nada cambia hasta que confirmas en el teléfono. Sin confirmar,
+  Arka puede crear alarmas, encender una apagada y editar hora, días, fecha, etiqueta y posposición (eso cambia cuándo
+  suena), sin deshacer una posposición en curso ni un salto confirmado; añadir y ordenar ciudades; y poner, pausar,
+  **cancelar** o **reemplazar** (`replace: true`) el temporizador, también sin preguntar. No hay herramienta para posponer: solo tiene sentido con la
   alarma sonando, delante de la persona.
 - **Órdenes de Android:** poner alarma (sin «sin mostrar» abre el editor rellenado; con él crea la nueva y deja
   igual una que ya exista), poner temporizador (nunca reemplaza uno en marcha), ver alarmas y temporizadores; descartar

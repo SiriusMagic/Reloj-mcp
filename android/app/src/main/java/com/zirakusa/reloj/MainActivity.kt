@@ -55,7 +55,8 @@ class MainActivity : ComponentActivity() {
     /** Ajustes › Idioma (family module, as in Stone). */
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Languages.wrap(newBase))
 
-    private lateinit var state: ClockState
+    internal lateinit var state: ClockState
+        private set
     private val preview by lazy { Player(this) }
     private val tone by lazy { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }.getOrNull() }
     private var soundPicked: ((SoundAdd) -> Unit)? = null

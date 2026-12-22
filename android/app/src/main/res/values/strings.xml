@@ -106,7 +106,7 @@
     <string name="accent_pink">Rosa</string>
     <string name="accent_blue">Azul</string>
     <string name="accent_green">Verde</string>
-    <string name="privacy_text">Reloj no tiene anuncios, estadísticas, cuentas ni permiso de internet. Tus alarmas, ciudades, temporizadores, horarios de oración y sonidos se guardan solo en este teléfono, fuera de las copias en la nube. Solo las alarmas y los ajustes que necesitan para sonar se guardan en el almacenamiento protegido del dispositivo, para sonar tras un reinicio antes de desbloquear el teléfono; el lugar de Oraciones, las ciudades, los temporizadores, el cronómetro y las peticiones de Arka quedan en el almacenamiento normal, cifrado hasta que desbloqueas. Los sonidos que añades se copian dentro de Reloj. Reloj no lee tu ubicación: el lugar de Oraciones y la ciudad de residencia los escribes o eliges tú. Solo si enciendes «Conexión IPC con Gateway Hub», Arka (la app de la familia con la misma firma) puede usar las herramientas de Reloj dentro del teléfono, sin servidores ni enlaces públicos; Arka no puede eliminar, desactivar, saltar ni descartar alarmas sin que lo confirmes en el teléfono.</string>
+    <string name="privacy_text">Reloj no tiene anuncios, estadísticas, cuentas ni permiso de internet. Tus alarmas, ciudades, temporizadores, horarios de oración y sonidos se guardan solo en este teléfono, fuera de las copias en la nube. Solo las alarmas y los ajustes que usan para sonar (festivos, subida de volumen, silenciar tras, botones, aviso previo y posposición) se guardan en el almacenamiento protegido del dispositivo, para sonar tras un reinicio antes de desbloquear el teléfono; todo lo demás (lugar de Oraciones, ciudades, temporizadores, cronómetro, peticiones de Arka, tema, salvapantallas, sonidos propios) queda en el almacenamiento normal, cifrado hasta que desbloqueas. Por eso, antes del primer desbloqueo una alarma con sonido propio suena con el tono predeterminado. Los sonidos que añades se copian dentro de Reloj. Reloj no lee tu ubicación: el lugar de Oraciones y la ciudad de residencia los escribes o eliges tú. Solo si enciendes «Conexión IPC con Gateway Hub», Arka (la app de la familia con la misma firma) puede usar las herramientas de Reloj dentro del teléfono, sin servidores ni enlaces públicos; Arka no puede eliminar, desactivar, saltar ni descartar alarmas, ni quitar ciudades, sin que lo confirmes en el teléfono.</string>
     <string name="hub_link_permission">Vincular con Gateway Hub</string>
     <string name="mcp_status_off">Apagado</string>
     <plurals name="days">
@@ -300,4 +300,5 @@
     </plurals>
     <string name="order_alarm_exists">Ya hay una alarma a las %1$s; se deja como está.</string>
     <string name="order_timer_busy">Ya hay un temporizador en marcha; no se cambió. Cancélalo primero si quieres otro.</string>
+    <string name="ask_remove_city">%1$s pide quitar del reloj mundial: %2$s</string>
 </resources>
