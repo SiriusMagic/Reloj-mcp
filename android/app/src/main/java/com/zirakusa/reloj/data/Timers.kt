@@ -32,14 +32,23 @@ data class Stopwatch(val running: Boolean = false, val startedAt: Long = 0, val 
     fun elapsed(now: Long) = accumulated + if (running) (now - startedAt).coerceAtLeast(0) else 0
     fun start(now: Long) = if (running) this else copy(running = true, startedAt = now)
     fun pause(now: Long) = if (!running) this else copy(running = false, accumulated = elapsed(now))
-    fun lap(now: Long) = if (!running) this else copy(laps = laps + elapsed(now))
+    /** «Vuelta» while it runs, up to [MAX_LAPS] (then the button hides). */
+    fun lap(now: Long) = if (!running || laps.size >= MAX_LAPS) this else copy(laps = laps + elapsed(now))
+    val canLap get() = running && laps.size < MAX_LAPS
     /** Each lap's own time, newest first, with its number: (n, lap time, total). */
     fun splits(): List<Triple<Int, Long, Long>> = laps.mapIndexed { i, t -> Triple(i + 1, t - (laps.getOrNull(i - 1) ?: 0L), t) }.reversed()
 
     fun json(): JSONObject = JSONObject().put("running", running).put("startedAt", startedAt).put("accumulated", accumulated)
         .put("laps", JSONArray(laps))
 
+    /**
+     * «Copiar»: the laps as plain text, oldest first, one per line: «Vuelta 1\t00:12.00\t00:12.00». [lap] is the word
+     * for a lap in the phone's language.
+     */
+    fun lapsText(lap: String): String = splits().reversed().joinToString("\n") { (n, t, total) -> "$lap $n\t${Format.stopwatch(t)}\t${Format.stopwatch(total)}" }
+
     companion object {
+        const val MAX_LAPS = 99
         fun parse(text: String?): Stopwatch = runCatching {
             val o = JSONObject(text!!)
             val l = o.optJSONArray("laps") ?: JSONArray()
@@ -75,18 +84,27 @@ object Format {
     fun hour12(hour: Int) = (hour % 12).let { if (it == 0) 12 else it }
 }
 
-/** A saved timer of «Temporizador». */
-data class Preset(val name: String, val ms: Long) {
+/** The icons a saved timer can carry (drawn with the app's own icon set). */
+enum class PresetIcon(val key: String) {
+    TIMER("timer"), WORK("work"), SLEEP("sleep"), SPORT("sport"), FOOD("food"), STUDY("study");
+    companion object { fun from(key: String?) = entries.firstOrNull { it.key == key } ?: TIMER }
+}
+
+/** A saved timer of «Temporizador», with its icon. */
+data class Preset(val name: String, val ms: Long, val icon: PresetIcon = PresetIcon.TIMER) {
     companion object {
         const val NAME_MAX = 30
         /** A timer needs at least one second (the wheels can show 00:00:00); the editors say so under the wheels. */
         fun validDuration(ms: Long) = ms in 1000..CountDown.MAX
-        val DEFAULTS = listOf(Preset("Reunión", 20 * 60_000L), Preset("Sueño", 10 * 60_000L), Preset("Ejercicio", 15 * 60_000L))
+        val DEFAULTS = listOf(Preset("Reunión", 20 * 60_000L, PresetIcon.WORK), Preset("Sueño", 10 * 60_000L, PresetIcon.SLEEP),
+            Preset("Ejercicio", 15 * 60_000L, PresetIcon.SPORT))
         fun parse(text: String): List<Preset> = runCatching {
             val a = JSONArray(text)
-            (0 until a.length()).map { a.getJSONObject(it) }.map { Preset(it.getString("name").take(NAME_MAX), it.getLong("ms")) }
+            (0 until a.length()).map { a.getJSONObject(it) }.map { Preset(it.getString("name").take(NAME_MAX), it.getLong("ms"), PresetIcon.from(it.optString("icon"))) }
                 .filter { it.ms in 1000..CountDown.MAX }
         }.getOrDefault(DEFAULTS)
-        fun serialize(list: List<Preset>) = JSONArray(list.map { JSONObject().put("name", it.name).put("ms", it.ms) }).toString()
+        fun serialize(list: List<Preset>) = JSONArray(list.map { JSONObject().put("name", it.name).put("ms", it.ms).put("icon", it.icon.key) }).toString()
+        /** No two saved timers with the same name and length. */
+        fun isDuplicate(list: List<Preset>, name: String, ms: Long) = list.any { it.name.equals(name.trim(), true) && it.ms == ms }
     }
 }

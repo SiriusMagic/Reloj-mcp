@@ -46,16 +46,24 @@ data class Alarm(
     val days: Set<DayOfWeek> = emptySet(), val date: LocalDate? = null, val offAfterRing: Boolean = false,
     val sound: Sound = Sound.DEFAULT, val label: String = "", val snoozeMinutes: Int = 10, val snoozeTimes: Int = 3,
     val vibration: Vibration = Vibration.STANDARD, val snoozedUntil: Long = 0, val snoozed: Int = 0,
+    /** «Saltar la próxima»: the one ring (epoch ms) that is skipped; the repeat goes on. 0 = none. */
+    val skipAt: Long = 0,
+    /** When it last rang with nobody stopping it, or was due while the phone was off (epoch ms). 0 = never. */
+    val missedAt: Long = 0,
 ) {
     val repeats get() = days.isNotEmpty() && date == null
     val time get() = "%02d:%02d".format(hour, minute)
     val canSnooze get() = snoozeTimes > 0 && snoozed < snoozeTimes
+    val isSnoozed get() = snoozedUntil > 0
+
+    /** «Detener»: a one-off alarm (or one set to switch off after ringing) goes off; any snooze or skip is cleared. */
+    fun dismissed() = copy(enabled = repeats && !offAfterRing, snoozedUntil = 0, snoozed = 0, skipAt = 0)
 
     fun json(): JSONObject = JSONObject().put("id", id).put("hour", hour).put("minute", minute).put("enabled", enabled)
         .put("days", JSONArray(days.sorted().map { it.value })).put("date", date?.toString() ?: "")
         .put("offAfterRing", offAfterRing).put("sound", sound.json()).put("label", label)
         .put("snoozeMinutes", snoozeMinutes).put("snoozeTimes", snoozeTimes).put("vibration", vibration.key)
-        .put("snoozedUntil", snoozedUntil).put("snoozed", snoozed)
+        .put("snoozedUntil", snoozedUntil).put("snoozed", snoozed).put("skipAt", skipAt).put("missedAt", missedAt)
 
     companion object {
         const val LABEL_MAX = 60
@@ -69,7 +77,7 @@ data class Alarm(
                 days, o.optString("date").takeIf { it.isNotBlank() }?.let(LocalDate::parse), o.optBoolean("offAfterRing"),
                 Sound.parse(o.optJSONObject("sound")), o.optString("label").take(LABEL_MAX),
                 o.optInt("snoozeMinutes", 10).takeIf { it in 1..60 } ?: 10, o.optInt("snoozeTimes", 3).coerceIn(0, 10),
-                Vibration.from(o.optString("vibration")), o.optLong("snoozedUntil"), o.optInt("snoozed"))
+                Vibration.from(o.optString("vibration")), o.optLong("snoozedUntil"), o.optInt("snoozed"), o.optLong("skipAt"), o.optLong("missedAt"))
         }.getOrNull()
     }
 }
@@ -91,11 +99,18 @@ class AlarmStore(private val kv: KeyValues) {
         return saved
     }
 
-    fun delete(id: Long): Boolean {
+    fun delete(id: Long): Boolean = deleteAll(listOf(id)) > 0
+
+    /** Deletes every alarm in [ids] at once (multi-select); returns how many were there. */
+    fun deleteAll(ids: Collection<Long>): Int {
         val all = list()
-        if (all.none { it.id == id }) return false
-        write(all.filterNot { it.id == id }); return true
+        val gone = all.count { it.id in ids }
+        if (gone > 0) write(all.filterNot { it.id in ids })
+        return gone
     }
+
+    /** «Deshacer»: puts back alarms just deleted, with their own ids. */
+    fun restore(alarms: Collection<Alarm>) = write(list().filterNot { a -> alarms.any { it.id == a.id } } + alarms)
 
     private fun write(list: List<Alarm>) = kv.put(KEY, JSONArray(list.map { it.json() }).toString())
 

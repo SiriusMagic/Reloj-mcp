@@ -109,9 +109,9 @@ class ClockMathTest {
         assertEquals(3L, store.save(Alarm()).id)
         kv.put("alarms", "not json"); assertEquals(emptyList<Alarm>(), store.list())
         assertEquals(Sound.DEFAULT, Sound.parse(org.json.JSONObject().put("kind", "custom")))    // custom without a file
-        assertEquals(false, Ringing.stopped(Alarm(days = emptySet())).enabled)
-        assertEquals(true, Ringing.stopped(Alarm(days = weekdays, snoozed = 2, snoozedUntil = 5)).let { it.enabled && it.snoozed == 0 && it.snoozedUntil == 0L })
-        assertEquals(false, Ringing.stopped(Alarm(days = weekdays, offAfterRing = true)).enabled)
+        assertEquals(false, Alarm(days = emptySet()).dismissed().enabled)
+        assertEquals(true, Alarm(days = weekdays, snoozed = 2, snoozedUntil = 5).dismissed().let { it.enabled && it.snoozed == 0 && it.snoozedUntil == 0L })
+        assertEquals(false, Alarm(days = weekdays, offAfterRing = true).dismissed().enabled)
         assertTrue(Alarm(snoozeTimes = 3, snoozed = 2).canSnooze); assertFalse(Alarm(snoozeTimes = 3, snoozed = 3).canSnooze)
     }
 

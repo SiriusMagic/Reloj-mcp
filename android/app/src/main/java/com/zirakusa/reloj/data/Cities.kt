@@ -150,3 +150,22 @@ Zúrich|CH|Europe/Zurich"""
         return all.firstOrNull { it.zone == zone.id } ?: City(zone.id.substringAfterLast('/').replace('_', ' '), "", zone.id)
     }
 }
+
+/** The world-clock widget: three cities (the chosen ones, else New York, London and Tokyo) and «+5 h» / «+5.5 h». Pure. */
+object WorldWidget {
+    const val SIZE = 3
+    val DEFAULTS = listOf("Nueva York|America/New_York", "Londres|Europe/London", "Tokio|Asia/Tokyo")
+
+    fun cities(chosen: List<String>): List<City> {
+        val picked = chosen.mapNotNull(Cities::byId).distinctBy { it.id }.take(SIZE)
+        return (picked + DEFAULTS.mapNotNull(Cities::byId).filter { d -> picked.none { it.id == d.id } }).take(SIZE)
+    }
+
+    /** Hours with one decimal for half hours, as the spec of the widget asks: «+5 h», «-3.5 h», or [same]. */
+    fun difference(minutes: Int, same: String): String {
+        if (minutes == 0) return same
+        val sign = if (minutes < 0) "-" else "+"
+        val a = kotlin.math.abs(minutes)
+        return if (a % 60 == 0) "$sign${a / 60} h" else "$sign${"%.1f".format(java.util.Locale.ROOT, a / 60.0)} h"
+    }
+}

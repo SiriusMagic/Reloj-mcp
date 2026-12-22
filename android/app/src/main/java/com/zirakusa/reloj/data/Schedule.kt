@@ -40,9 +40,19 @@ object Schedule {
         if (alarm.days.isEmpty()) return at(today).takeIf { it.isAfter(now) } ?: at(today.plusDays(1))
         for (i in 0L..400L) {
             val day = today.plusDays(i)
-            if (day.dayOfWeek in alarm.days && !holiday(day) && at(day).isAfter(now)) return at(day)
+            if (day.dayOfWeek in alarm.days && !holiday(day) && at(day).isAfter(now) && at(day).toInstant().toEpochMilli() != alarm.skipAt) return at(day)
         }
         return null
+    }
+
+    /**
+     * «Saltar la próxima» (the upcoming-alarm notice): a repeating alarm skips only its next ring and goes on; a one-off
+     * alarm goes off; a snoozed one stops snoozing. Null when it would not ring anyway.
+     */
+    fun skipNext(alarm: Alarm, now: ZonedDateTime, holiday: (LocalDate) -> Boolean = { false }): Alarm? {
+        val at = next(alarm, now, holiday) ?: return null
+        if (alarm.snoozedUntil > now.toInstant().toEpochMilli()) return alarm.dismissed()
+        return if (alarm.repeats) alarm.copy(skipAt = at.toInstant().toEpochMilli()) else alarm.copy(enabled = false)
     }
 
     /** The first alarm to ring and when. */

@@ -44,15 +44,62 @@ class Settings(private val kv: KeyValues) {
     /** The label of the timer that is running («Reunión»), or blank. */
     var timerName: String get() = kv.get("timer_name").orEmpty(); set(v) = kv.put("timer_name", v)
     var stopwatch: Stopwatch get() = Stopwatch.parse(kv.get("stopwatch")); set(v) = kv.put("stopwatch", v.json().toString())
+    /** «Aviso de próxima alarma»: minutes before a ring that the notice with «Saltar la próxima» shows (0 = never). */
+    var upcomingMinutes: Int get() = kv.get("upcoming")?.toIntOrNull()?.takeIf { it in Upcoming.LEADS } ?: 60
+        set(v) = kv.put("upcoming", v.toString())
+    /** «Botones de volumen» while something rings (also the camera and headset buttons). */
+    var volumeKeys: ButtonAction get() = ButtonAction.from(kv.get("volume_keys"), ButtonAction.SNOOZE); set(v) = kv.put("volume_keys", v.key)
+    /** «Botón de encendido» while something rings: turning the screen off with it. Off by default. */
+    var powerKey: ButtonAction get() = ButtonAction.from(kv.get("power_key"), ButtonAction.NONE); set(v) = kv.put("power_key", v.key)
+    /** The timer vibrates when it ends. */
+    var timerVibrate: Boolean get() = flag("timer_vibrate", true); set(v) = setFlag("timer_vibrate", v)
+    /** The timer's notification shows on the lock screen. */
+    var timerOnLock: Boolean get() = flag("timer_lock", true); set(v) = setFlag("timer_lock", v)
+    /** «Inicio de semana»: null = as the phone, or MONDAY, SATURDAY, SUNDAY. */
+    var weekStart: java.time.DayOfWeek? get() = kv.get("week_start")?.let { runCatching { java.time.DayOfWeek.valueOf(it) }.getOrNull() }
+        set(v) = kv.put("week_start", v?.name)
+    /** Snooze of new alarms (minutes, times). */
+    var defaultSnoozeMinutes: Int get() = kv.get("snooze_minutes")?.toIntOrNull()?.takeIf { it in Alarm.SNOOZE_MINUTES } ?: 10
+        set(v) = kv.put("snooze_minutes", v.toString())
+    var defaultSnoozeTimes: Int get() = kv.get("snooze_times")?.toIntOrNull()?.takeIf { it == 0 || it in Alarm.SNOOZE_TIMES } ?: 3
+        set(v) = kv.put("snooze_times", v.toString())
+    /** «Ciudad de residencia» (a city id of the catalog), for the second clock and the two-zone widget; null = none. */
+    var homeCity: String? get() = kv.get("home_city")?.takeIf { it.isNotBlank() }; set(v) = kv.put("home_city", v)
+    /** Screensaver: analog face (else digital) and night mode (dim, red). */
+    var dreamAnalog: Boolean get() = flag("dream_analog", false); set(v) = setFlag("dream_analog", v)
+    var dreamNight: Boolean get() = flag("dream_night", true); set(v) = setFlag("dream_night", v)
+    /** «Oraciones»: hidden until switched on in Ajustes. */
+    var prayersOn: Boolean get() = flag("prayers", false); set(v) = setFlag("prayers", v)
+    var prayers: PrayerConfig get() = PrayerConfig.parse(kv.get("prayer_config")); set(v) = kv.put("prayer_config", v.json().toString())
+    /** The three cities of a world-clock widget (by widget id); empty = the defaults. */
+    fun widgetCities(widget: Int): List<String> = kv.get("widget_$widget")?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+    fun setWidgetCities(widget: Int, ids: List<String>?) = kv.put("widget_$widget", ids?.joinToString("\n"))
     var theme: String? get() = kv.get("theme"); set(v) = kv.put("theme", v)
     var accent: String? get() = kv.get("accent"); set(v) = kv.put("accent", v)
 
     companion object { val RING_MINUTES = listOf(1, 5, 10, 15, 30) }
 }
 
-/** The phone's preferences file «reloj» (kept out of backups). The alarm receiver and the MCP tools read the same. */
+/**
+ * The phone's preferences file «reloj» (kept out of backups). The alarm receiver and the MCP tools read the same. It lives
+ * in the device-protected storage, so alarms can ring after a restart before the phone is first unlocked; the file of
+ * older versions is moved there once, as soon as the phone is unlocked.
+ */
 class SharedValues(context: android.content.Context) : KeyValues {
-    private val prefs = context.applicationContext.getSharedPreferences("reloj", android.content.Context.MODE_PRIVATE)
+    private val prefs = storage(context.applicationContext).getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE)
+
+    private companion object {
+        const val FILE = "reloj"
+        @Volatile var moved = false
+        fun storage(app: android.content.Context): android.content.Context {
+            val device = app.createDeviceProtectedStorageContext()
+            if (!moved && app.getSystemService(android.os.UserManager::class.java)?.isUserUnlocked != false) {
+                synchronized(this) { if (!moved) { runCatching { device.moveSharedPreferencesFrom(app, FILE) }; moved = true } }
+            }
+            return device
+        }
+    }
+
     override fun get(key: String): String? = prefs.getString(key, null)
     override fun put(key: String, value: String?) {
         prefs.edit(commit = true) { if (value == null) remove(key) else putString(key, value) }
