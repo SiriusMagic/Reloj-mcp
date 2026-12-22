@@ -93,7 +93,7 @@ object ClockColors {
 
 /** This app for the family's shared settings (module `familia`, from Stone): name, version, repository and privacy. */
 @Composable private fun familiaApp() = FamiliaApp(stringResource(R.string.app_name), BuildConfig.VERSION_NAME, "SiriusMagic/reloj-mcp",
-    stringResource(R.string.privacy_text))
+    stringResource(R.string.privacy_text), mcp = false)  // its MCP lines speak of a public relay; Reloj has only the IPC link (privacy_text)
 
 /** The app's colours, so the shared pages look like the rest of it. */
 @Composable private fun familiaColors() = ClockColors.let { c ->

@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         McpMode.load(this)
         AlarmScheduler.sync(this)
         val actions = AppActions(sounds = sounds, addSound = ::addSound, feel = ::feel, tick = { tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 40) },
-            alarmSaved = ::askNotifications, fix = ::fix, openArka = ::openArka)
+            alarmSaved = ::askNotifications, fix = ::fix, copy = ::copy, openArka = ::openArka, volume = volume)
         if (savedInstanceState == null && order(intent)) return
         setContent {
             ClockTheme(state.themeMode, state.accent) {
@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
                     WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
                 }
                 LaunchedEffect(Ringing.revision) { state.reload() }
-                BackHandler(state.page != Page.MAIN || state.tab != Tab.ALARMS, ::back)
+                BackHandler(true, ::back)
                 RelojApp(state, actions)
             }
         }
@@ -119,6 +119,21 @@ class MainActivity : ComponentActivity() {
             }
             AlarmClock.ACTION_SHOW_ALARMS -> { state.tab = Tab.ALARMS; state.page = Page.MAIN; return false }
             AlarmClock.ACTION_SHOW_TIMERS -> { state.tab = Tab.TIMER; state.page = Page.MAIN; return false }
+            // Another app or an assistant asks to stop or snooze: never silently. A ringing alarm opens its screen; snoozed or
+            // upcoming ones become a request to confirm here.
+            AlarmClock.ACTION_DISMISS_ALARM, AlarmClock.ACTION_SNOOZE_ALARM -> { stopOrder(intent.action == AlarmClock.ACTION_SNOOZE_ALARM); return false }
+            ACTION_NEW_ALARM -> { state.newAlarm(); return false }
+            ACTION_NEW_TIMER -> { state.page = Page.MAIN; state.tab = Tab.TIMER; return false }
+            ACTION_STOPWATCH -> { state.page = Page.MAIN; state.tab = Tab.STOPWATCH; state.toggleStopwatch(); return false }
+            ACTION_WIDGET_CITIES -> { state.editWidget(intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 0)); return false }
+            ACTION_TAB -> {
+                state.page = Page.MAIN; state.clearSelection()
+                state.tab = when (intent.getStringExtra(EXTRA_TAB)) {
+                    TAB_WORLD -> Tab.WORLD; TAB_TIMER -> Tab.TIMER; TAB_STOPWATCH -> Tab.STOPWATCH; TAB_PRAYERS -> if (state.prayersOn) Tab.PRAYERS else Tab.ALARMS
+                    else -> Tab.ALARMS
+                }
+                return false
+            }
             else -> return false
         }
         Toast.makeText(this, getString(message, arg), Toast.LENGTH_SHORT).show()
@@ -136,11 +151,48 @@ class MainActivity : ComponentActivity() {
     override fun onStop() { super.onStop(); preview.stop() }
     override fun onDestroy() { super.onDestroy(); tone?.release() }
 
-    private fun back() = when {
-        state.page == Page.EDITOR && state.editorPage != EditorPage.MAIN -> state.editorPage = EditorPage.MAIN
-        state.page == Page.EDITOR -> state.closeEditor()
-        state.page != Page.MAIN -> state.page = Page.MAIN
-        else -> state.tab = Tab.ALARMS
+    /** Atrás: closes the inner page, the selection, then goes to «Alarma»; there it sends Reloj to the back without closing it. */
+    private fun back() {
+        when {
+            state.page == Page.EDITOR && state.editorPage != EditorPage.MAIN -> state.editorPage = EditorPage.MAIN
+            state.page == Page.EDITOR -> state.closeEditor()
+            state.page == Page.HOME_CITY || state.page == Page.PRAYER_SETTINGS -> state.page = Page.SETTINGS
+            state.page != Page.MAIN -> state.page = Page.MAIN
+            state.selected != null -> state.clearSelection()
+            state.tab != Tab.ALARMS -> state.tab = Tab.ALARMS
+            else -> moveTaskToBack(true)
+        }
+    }
+
+    /** «Detener alarma» / «Posponer alarma» from outside: see [order]. */
+    private fun stopOrder(snooze: Boolean) {
+        state.page = Page.MAIN; state.tab = Tab.ALARMS
+        val ringing = Ringing.current
+        if (ringing != null) { startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
+        if (snooze) return
+        val values = SharedValues(this)
+        val asks = com.zirakusa.reloj.data.AskStore(values)
+        val now = java.time.ZonedDateTime.now()
+        val snoozed = state.alarms.filter { it.enabled && it.snoozedUntil > System.currentTimeMillis() }
+        val other = getString(R.string.other_app)
+        if (snoozed.isNotEmpty()) asks.add(com.zirakusa.reloj.data.AskKind.DISMISS, snoozed.map { it.id }, System.currentTimeMillis(), other)
+        else com.zirakusa.reloj.data.Schedule.soonest(state.alarms, now, state.holiday)?.takeIf { com.zirakusa.reloj.data.Upcoming.orderMaySkip(it.second, now) }?.let {
+            asks.add(com.zirakusa.reloj.data.AskKind.SKIP, listOf(it.first.id), System.currentTimeMillis(), other)
+        }
+        AlarmScheduler.sync(this); state.reload()
+    }
+
+    private fun copy(text: String) {
+        getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.tab_stopwatch), text))
+        if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Ajustes › Volumen de alarma: Android's alarm stream. */
+    private val volume = object : com.zirakusa.reloj.ui.AlarmVolume {
+        private val audio get() = getSystemService(AudioManager::class.java)
+        override fun max() = audio?.getStreamMaxVolume(AudioManager.STREAM_ALARM) ?: 7
+        override fun level() = audio?.getStreamVolume(AudioManager.STREAM_ALARM) ?: 5
+        override fun set(level: Int) { runCatching { audio?.setStreamVolume(AudioManager.STREAM_ALARM, level, AudioManager.FLAG_PLAY_SOUND) } }
     }
 
     private val sounds = object : SoundSource {
@@ -219,5 +271,18 @@ class MainActivity : ComponentActivity() {
         if (open != null) startActivity(open) else Toast.makeText(this, R.string.mcp_no_arka, Toast.LENGTH_LONG).show()
     }
 
-    private companion object { const val FILEM = "com.zirakusa.filem" }
+    companion object {
+        private const val FILEM = "com.zirakusa.filem"
+        const val ACTION_TAB = "com.zirakusa.reloj.action.TAB"
+        const val EXTRA_TAB = "tab"
+        const val TAB_ALARMS = "alarms"
+        const val TAB_PRAYERS = "prayers"
+        const val TAB_WORLD = "world"
+        const val TAB_TIMER = "timer"
+        const val TAB_STOPWATCH = "stopwatch"
+        const val ACTION_NEW_ALARM = "com.zirakusa.reloj.action.NEW_ALARM"
+        const val ACTION_NEW_TIMER = "com.zirakusa.reloj.action.NEW_TIMER"
+        const val ACTION_STOPWATCH = "com.zirakusa.reloj.action.STOPWATCH"
+        const val ACTION_WIDGET_CITIES = "com.zirakusa.reloj.action.WIDGET_CITIES"
+    }
 }

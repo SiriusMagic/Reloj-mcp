@@ -12,8 +12,8 @@ android {
         applicationId = "com.zirakusa.reloj"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.8.1"
+        versionCode = 11
+        versionName = "1.0.0"
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {

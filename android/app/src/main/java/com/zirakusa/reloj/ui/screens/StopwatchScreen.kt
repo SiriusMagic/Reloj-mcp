@@ -8,11 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,11 +25,12 @@ import com.zirakusa.reloj.ui.ClockState
 import com.zirakusa.reloj.ui.Page
 import com.zirakusa.reloj.ui.theme.ClockColors
 
-/** «Cronómetro»: the running time in hundredths, the laps (newest first, the fastest and slowest marked) and the controls. */
+/** «Cronómetro»: the running time in hundredths and the laps (newest first, the fastest and slowest marked); «Copiar» in «más». */
 @Composable fun StopwatchScreen(state: ClockState, actions: AppActions) = Column(Modifier.fillMaxSize()) {
     val w = state.stopwatch
-    val click = { if (state.stopwatchSound) actions.tick() }
-    TabHeader(stringResource(R.string.tab_stopwatch), null) { state.page = Page.SETTINGS }
+    val copied = stringResource(R.string.lap)
+    TabHeader(stringResource(R.string.tab_stopwatch), null,
+        if (w.laps.isEmpty()) emptyList() else listOf(stringResource(R.string.copy_laps) to { actions.copy(w.lapsText(copied)) })) { state.page = Page.SETTINGS }
     Text(Format.stopwatch(w.elapsed(state.millis)), Modifier.fillMaxWidth().padding(top = if (w.laps.isEmpty()) 96.dp else 24.dp, bottom = 16.dp),
         fontSize = 68.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, maxLines = 1)
     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -52,11 +48,5 @@ import com.zirakusa.reloj.ui.theme.ClockColors
                 HorizontalDivider(color = ClockColors.Chip)
             }
         }
-    }
-    Controls {
-        RoundButton(Icons.Outlined.Replay, stringResource(R.string.reset), size = 72.dp, enabled = !w.running && !w.idle) { click(); state.resetStopwatch() }
-        if (w.running) PlayButton(Icons.Outlined.Pause, stringResource(R.string.pause)) { click(); state.pauseStopwatch() }
-        else PlayButton(Icons.Outlined.PlayArrow, stringResource(R.string.start)) { click(); state.startStopwatch() }
-        RoundButton(Icons.Outlined.Flag, stringResource(R.string.lap), size = 72.dp, enabled = w.running) { click(); state.lap() }
     }
 }

@@ -58,14 +58,16 @@ import com.zirakusa.reloj.ui.theme.ClockColors
     Box(modifier.size(88.dp).clip(CircleShape).background(ClockColors.Accent.copy(alpha = 0.25f)).clickable(onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(40.dp), tint = ClockColors.Accent) }
 
-/** The header of a tab: the pill with «+» and «⋮» (Ajustes) on the right, and the big title. */
-@Composable fun TabHeader(title: String, onAdd: (() -> Unit)?, onSettings: () -> Unit) = Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+/** The header of a tab: the pill with «+» (when given) and «más» (⋮: [extra] items, then Ajustes) on the right, and the big title. */
+@Composable fun TabHeader(title: String, onAdd: (() -> Unit)?, extra: List<Pair<String, () -> Unit>> = emptyList(), onSettings: () -> Unit) =
+    Column(Modifier.fillMaxWidth().statusBarsPadding()) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
         var menu by remember { mutableStateOf(false) }
         Row(Modifier.clip(CircleShape).background(ClockColors.Card).border(1.dp, ClockColors.Chip, CircleShape)) {
             if (onAdd != null) IconSlot(Icons.Outlined.Add, stringResource(R.string.add), onAdd)
             Box { IconSlot(Icons.Outlined.MoreVert, stringResource(R.string.more)) { menu = true }
                 DropdownMenu(menu, { menu = false }) {
+                    extra.forEach { (label, go) -> DropdownMenuItem({ Text(label) }, { menu = false; go() }) }
                     DropdownMenuItem({ Text(stringResource(R.string.settings)) }, { menu = false; onSettings() })
                 }
             }

@@ -47,9 +47,18 @@ import com.zirakusa.familia.ui.FamiliaEmptyState
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-/** «Seleccionar ciudad»: A to Z with the letters on the right, and «Buscar ciudades» at the bottom. */
-@Composable fun CityPicker(state: ClockState) = Sheet(stringResource(R.string.pick_city), onClose = { state.page = Page.MAIN }) {
+/**
+ * «Seleccionar ciudad»: A to Z with the letters on the right, and «Buscar ciudades» at the bottom. The same list picks
+ * the home city (Ajustes) and the three cities of a world-clock widget (the newest three chosen stay).
+ */
+@Composable fun CityPicker(state: ClockState) = Sheet(stringResource(when (state.page) {
+    Page.HOME_CITY -> R.string.home_city
+    Page.WIDGET_CITIES -> R.string.widget_cities
+    else -> R.string.pick_city
+}), onClose = { state.page = if (state.page == Page.HOME_CITY) Page.SETTINGS else Page.MAIN }) {
     val l = locale()
+    if (state.page == Page.WIDGET_CITIES) Text(stringResource(R.string.widget_cities_now, state.widgetCities.joinToString(", ") { it.name }),
+        Modifier.padding(horizontal = 28.dp, vertical = 4.dp), color = ClockColors.Muted, fontSize = 15.sp)
     var query by rememberSaveable { mutableStateOf("") }
     val country = { code: String -> if (code.isBlank()) "" else Locale.Builder().setRegion(code).build().getDisplayCountry(l) }
     val found = remember(query) { Cities.search(query, country) }

@@ -5,6 +5,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -97,7 +100,7 @@ class ScreenshotsTest {
         shot("alarms-issue")
         state.issue = null
 
-        compose.onNodeWithContentDescription("Agregar").performClick()
+        compose.onNodeWithContentDescription("Agregar alarma").performClick()
         compose.onNodeWithText("Agregar alarma").assertExists()
         compose.onNodeWithText("Una vez").assertExists()
         shot("editor")
@@ -192,6 +195,113 @@ class ScreenshotsTest {
         state.changeTheme(ThemeMode.LIGHT); state.changeAccent(Accent.AZUL)
         seed()
         shot("alarms-light")
+    }
+
+    /** Lists: «Seleccionar» several and delete after asking; a swipe deletes with «Deshacer». */
+    @Test fun selectSwipeAndUndo() {
+        seed(); show()
+        compose.onNodeWithContentDescription("Más opciones").performClick()
+        compose.onNodeWithText("Seleccionar").performClick()
+        compose.onNodeWithText("Seleccionadas: 1").assertExists()
+        compose.onNodeWithText("Todo").performClick()
+        compose.onNodeWithText("Seleccionadas: 4").assertExists()
+        shot("select")
+        compose.onNodeWithContentDescription("Eliminar").performClick()
+        compose.onNodeWithText("¿Eliminar 4 alarmas?").assertExists()
+        compose.onNodeWithText("Cancelar").performClick()
+        assertEquals(4, state.alarms.size)
+        state.clearSelection()
+        state.swipeDelete(state.alarms.first())
+        compose.onNodeWithText("Alarma eliminada").assertExists()
+        shot("undo")
+        compose.onNodeWithText("Deshacer").performClick()
+        assertEquals(4, state.alarms.size)
+    }
+
+    /** What Arka asks to delete waits for «Confirmar» here; «Rechazar» keeps the alarm. */
+    @Test fun arkaAsksOnThePhone() {
+        seed()
+        val ask = com.zirakusa.reloj.data.AskStore(values).add(com.zirakusa.reloj.data.AskKind.DELETE, listOf(4), now.toInstant().toEpochMilli())
+        state.reload(); show()
+        compose.onNodeWithText("Confirma en el teléfono").assertExists()
+        compose.onNodeWithText("Arka pide eliminar: 1:30 p. m. Almuerzo").assertExists()
+        shot("ask")
+        compose.onNodeWithText("Rechazar").performClick()
+        assertEquals(4, state.alarms.size)
+        assertEquals(com.zirakusa.reloj.data.AskState.REJECTED, com.zirakusa.reloj.data.AskStore(values).get(ask.id, now.toInstant().toEpochMilli())!!.state)
+        com.zirakusa.reloj.data.AskStore(values).add(com.zirakusa.reloj.data.AskKind.DELETE, listOf(4), now.toInstant().toEpochMilli())
+        state.reload()
+        compose.onNodeWithText("Confirmar").performClick()
+        assertEquals(3, state.alarms.size)
+    }
+
+    /** Reloj mundial: reorder with the handle's accessibility action; home city line. */
+    @Test fun worldReorderAndHomeCity() {
+        state.tab = Tab.WORLD
+        state.addCity(Cities.find("Madrid")!!); state.addCity(Cities.find("Tokio")!!)
+        show()
+        compose.onAllNodesWithText("Madrid")[0].assertExists()
+        state.moveCity(0, 1)
+        assertEquals(listOf("Tokio", "Madrid"), state.cities.map { it.name })
+        state.page = Page.SETTINGS
+        compose.onNodeWithText("Ciudad de residencia").performScrollTo().performClick()
+        assertEquals(Page.HOME_CITY, state.page)
+        compose.onNodeWithText("Abu Dabi").performClick()
+        assertEquals("Abu Dabi", state.homeCity!!.name); assertEquals(Page.SETTINGS, state.page)
+        assertEquals(2, state.cities.size)
+        state.page = Page.MAIN
+        compose.onNodeWithText("Abu Dabi: 3:36 p. m.").assertExists()
+        shot("world-home")
+    }
+
+    /** Oraciones: hidden until switched on; times computed on the phone for the place typed in. */
+    @Test fun prayers() {
+        show()
+        assertEquals(4, state.tabs.size)
+        state.page = Page.SETTINGS
+        compose.onNodeWithText("Mostrar Oraciones").performScrollTo().performClick()
+        assertTrue(state.prayersOn)
+        state.page = Page.MAIN; state.tab = Tab.PRAYERS
+        compose.onNodeWithText("Elige el lugar").assertExists()
+        state.changePrayers(com.zirakusa.reloj.data.PrayerConfig("Quito", -0.18, -78.47))
+        compose.onNodeWithText("Dhuhr").assertExists()
+        compose.onNodeWithText("Siguiente").assertExists()
+        shot("prayers")
+        compose.onNodeWithContentDescription("Activar alarma de Asr").performClick()
+        assertTrue(state.prayers.alarm(com.zirakusa.reloj.data.Prayer.ASR).on)
+        state.page = Page.PRAYER_SETTINGS
+        compose.onNodeWithText("Método de cálculo").assertExists()
+        shot("prayer-settings")
+    }
+
+    /** Ajustes: the new alarm options. */
+    @Test fun newSettings() {
+        show(); state.page = Page.SETTINGS
+        compose.onNodeWithText("Aviso de próxima alarma").performScrollTo().assertExists()
+        compose.onNodeWithText("Botones de volumen").performScrollTo().assertExists()
+        compose.onNodeWithText("Salvapantallas").performScrollTo().assertExists()
+        compose.onNodeWithText("Modo nocturno").performScrollTo().performClick()
+        assertEquals(false, state.dreamNight)
+        compose.onNodeWithText("Vibrar al terminar").performScrollTo().performClick()
+        assertEquals(false, state.timerVibrate)
+        shot("settings-new")
+    }
+
+    /** The finished timer: time since it ended, +1 min, Repetir and swipe up. */
+    @Test fun timerFinished() {
+        var plus = 0; var stopped = 0
+        val end = now.toInstant().toEpochMilli() - 12_000
+        compose.setContent {
+            ClockTheme {
+                RingScreen(RingInfo(AlarmScheduler.TIMER, "Té", 6, 36, false, 0, Sound.DEFAULT, Vibration.STANDARD, total = 180_000, endedAt = end),
+                    now, false, {}, { stopped++ }, onPlusMinute = { plus++ })
+            }
+        }
+        compose.onNodeWithText("−00:12").assertExists()
+        compose.onNodeWithText("+1 min").performClick(); assertEquals(1, plus)
+        compose.onNodeWithText("Repetir").assertExists()
+        shot("timer-finished")
+        compose.onNodeWithText("Detener").performClick(); assertEquals(1, stopped)
     }
 
     @Test fun ringing() {

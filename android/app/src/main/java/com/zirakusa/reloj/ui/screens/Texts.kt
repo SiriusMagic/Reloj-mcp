@@ -20,8 +20,11 @@ import java.util.Locale
 /** The phone's language. */
 @Composable fun locale(): Locale = LocalConfiguration.current.locales[0]
 
-/** The first day of the week where the phone is (Monday in Ecuador and Spain, Sunday in the US). */
-@Composable fun firstDay(): DayOfWeek = WeekFields.of(locale()).firstDayOfWeek
+/** Ajustes › Inicio de semana (null = as the phone). */
+val LocalWeekStart = androidx.compose.runtime.compositionLocalOf<DayOfWeek?> { null }
+
+/** The first day of the week: the one chosen in Ajustes, else where the phone is (Monday in Ecuador and Spain, Sunday in the US). */
+@Composable fun firstDay(): DayOfWeek = LocalWeekStart.current ?: WeekFields.of(locale()).firstDayOfWeek
 
 fun dayShort(day: DayOfWeek, locale: Locale) = day.getDisplayName(TextStyle.SHORT, locale).trimEnd('.')
 fun dayFull(day: DayOfWeek, locale: Locale) = day.getDisplayName(TextStyle.FULL, locale)

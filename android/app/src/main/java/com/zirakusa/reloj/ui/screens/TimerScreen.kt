@@ -10,14 +10,18 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Work
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -41,28 +45,18 @@ import androidx.compose.ui.unit.sp
 import com.zirakusa.reloj.R
 import com.zirakusa.reloj.data.Format
 import com.zirakusa.reloj.data.Preset
+import com.zirakusa.reloj.data.PresetIcon
 import com.zirakusa.reloj.ui.ClockState
 import com.zirakusa.reloj.ui.Page
 import com.zirakusa.reloj.ui.theme.ClockColors
 import com.zirakusa.familia.ui.FamiliaFieldError
 
-/** «Temporizador»: wheels and the saved timers while idle; the ring counting down while it runs. */
+/** «Temporizador»: wheels and the saved timers while idle; the ring counting down while it runs (controls: [MainControls]). */
 @Composable fun TimerScreen(state: ClockState) = Column(Modifier.fillMaxSize()) {
     val t = state.timer
-    TabHeader(stringResource(R.string.tab_timer), { state.page = Page.TIMER_EDITOR }) { state.page = Page.SETTINGS }
+    TabHeader(stringResource(R.string.tab_timer), { state.page = Page.TIMER_EDITOR },
+        listOf(stringResource(R.string.timer_sound) to { state.page = Page.TIMER_SOUND })) { state.page = Page.SETTINGS }
     Box(Modifier.weight(1f).fillMaxWidth()) { if (t.idle) Idle(state) else Running(state) }
-    Controls {
-        RoundButton(Icons.Outlined.Close, stringResource(R.string.cancel), size = 72.dp, enabled = !t.idle, onClick = state::resetTimer)
-        when {
-            t.idle -> PlayButton(Icons.Outlined.PlayArrow, stringResource(R.string.start)) { state.startTimer(state.lastTimer) }
-            t.running -> PlayButton(Icons.Outlined.Pause, stringResource(R.string.pause), onClick = state::pauseTimer)
-            else -> PlayButton(Icons.Outlined.PlayArrow, stringResource(R.string.resume), onClick = state::resumeTimer)
-        }
-        if (t.idle) RoundButton(Icons.Outlined.NotificationsNone, stringResource(R.string.timer_sound), size = 72.dp) { state.page = Page.TIMER_SOUND }
-        else Box(Modifier.width(72.dp), contentAlignment = Alignment.Center) {
-            TextButton(state::plusMinute) { Text("+1:00", color = ClockColors.Text, fontSize = 18.sp) }
-        }
-    }
 }
 
 /** Hours, minutes and seconds wheels («00 h 05 m 00 s»). */
@@ -90,7 +84,8 @@ import com.zirakusa.familia.ui.FamiliaFieldError
         }
         items(state.presets) { p ->
             Row(Modifier.fillMaxWidth().combinedClickable(onClick = { state.startTimer(p.ms, p.name) }, onLongClick = { removing = p })
-                .padding(horizontal = 28.dp, vertical = 20.dp)) {
+                .padding(horizontal = 28.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(presetIcon(p.icon), null, Modifier.padding(end = 14.dp).size(24.dp), tint = ClockColors.AccentText)
                 Text(p.name.ifBlank { stringResource(R.string.tab_timer) }, Modifier.weight(1f), fontSize = 19.sp)
                 Text(Format.countdown(p.ms).let { if (p.ms < 3_600_000) "00:$it" else it }, fontSize = 19.sp)
             }
@@ -126,22 +121,44 @@ import com.zirakusa.familia.ui.FamiliaFieldError
     }
 }
 
-/** «Agregar temporizador»: a duration and a name, saved under the wheels. */
+/** «Agregar temporizador»: a duration, a name and an icon, saved under the wheels (no two alike). */
 @Composable fun TimerEditor(state: ClockState) {
     var ms by remember { mutableLongStateOf(30 * 60_000L) }
     var name by remember { mutableStateOf("") }
+    var icon by remember { mutableStateOf(PresetIcon.TIMER) }
     var naming by remember { mutableStateOf(false) }
+    var duplicate by remember { mutableStateOf(false) }
     Sheet(stringResource(R.string.add_timer), onClose = { state.page = Page.MAIN }) {
         Box(Modifier.weight(1f)) {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                 DurationWheels(ms) { ms = it }
                 FamiliaFieldError(if (Preset.validDuration(ms)) null else stringResource(R.string.timer_zero), Modifier.padding(horizontal = 8.dp))
                 Group(Modifier.padding(top = 16.dp)) { Item(stringResource(R.string.timer_name), name.ifBlank { stringResource(R.string.timer_name_auto) }) { naming = true } }
+                Caption(stringResource(R.string.timer_icon))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    PresetIcon.entries.forEach { i ->
+                        RoundButton(presetIcon(i), stringResource(presetIconNames.getValue(i)), size = 48.dp, on = i == icon) { icon = i }
+                    }
+                }
+                FamiliaFieldError(if (duplicate) stringResource(R.string.timer_duplicate) else null, Modifier.padding(horizontal = 8.dp))
             }
             MainButton(stringResource(R.string.save), Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)) {
-                state.addPreset(name.ifBlank { Format.countdown(ms) }, ms)
+                duplicate = !state.addPreset(name.ifBlank { Format.countdown(ms) }, ms, icon)
             }
         }
     }
     if (naming) TextDialog(stringResource(R.string.timer_name), name, Preset.NAME_MAX, { naming = false }) { name = it.trim(); naming = false }
 }
+
+/** The icons of the saved timers (Material icons, Apache 2.0). */
+fun presetIcon(i: PresetIcon) = when (i) {
+    PresetIcon.TIMER -> Icons.Outlined.Timer
+    PresetIcon.WORK -> Icons.Outlined.Work
+    PresetIcon.SLEEP -> Icons.Outlined.Bedtime
+    PresetIcon.SPORT -> Icons.Outlined.FitnessCenter
+    PresetIcon.FOOD -> Icons.Outlined.Restaurant
+    PresetIcon.STUDY -> @Suppress("DEPRECATION") Icons.Outlined.MenuBook
+}
+
+private val presetIconNames = mapOf(PresetIcon.TIMER to R.string.icon_timer, PresetIcon.WORK to R.string.icon_work, PresetIcon.SLEEP to R.string.icon_sleep,
+    PresetIcon.SPORT to R.string.icon_sport, PresetIcon.FOOD to R.string.icon_food, PresetIcon.STUDY to R.string.icon_study)
