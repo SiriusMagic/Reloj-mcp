@@ -1,8 +1,12 @@
 package com.zirakusa.reloj
 
 import com.zirakusa.reloj.data.Alarm
-import com.zirakusa.reloj.data.AlarmStore
+import com.zirakusa.reloj.data.Ask
+import com.zirakusa.reloj.data.AskStore
+import com.zirakusa.reloj.data.CountDown
 import com.zirakusa.reloj.data.MapValues
+import com.zirakusa.reloj.data.PrayerConfig
+import com.zirakusa.reloj.data.Stopwatch
 import com.zirakusa.reloj.mcp.Access
 import com.zirakusa.reloj.mcp.ClockData
 import com.zirakusa.reloj.mcp.McpHandler
@@ -21,20 +25,23 @@ import java.time.DayOfWeek
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Reloj's MCP: tools list, good calls, bad arguments, not found, read-only tokens, wrong tokens, hub link. */
+/**
+ * Reloj's MCP: tools list, good calls, bad arguments, not found, read-only tokens, wrong tokens, hub link. Deleting,
+ * switching off, skipping and dismissing only ask: nothing changes until «Confirmar» on the phone.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class McpTest {
-    private val store = AlarmStore(MapValues())
+    private val values = MapValues()
+    private val now = ZonedDateTime.of(2026, 11, 21, 6, 36, 40, 0, ZoneId.of("America/Guayaquil"))
     private var changes = 0
-    private val data = object : ClockData {
-        var holidays = false
-        override fun alarms() = store.list()
-        override fun save(alarm: Alarm) = store.save(alarm).also { changes++ }
-        override fun delete(id: Long) = store.delete(id).also { changes++ }
-        override fun skipHolidays() = holidays
-        override fun now(): ZonedDateTime = ZonedDateTime.of(2026, 11, 21, 6, 36, 40, 0, ZoneId.of("America/Guayaquil"))
+    private val asked = mutableListOf<Ask>()
+    private val data = object : ClockData(values, { now }) {
+        override fun changed() { changes++ }
+        override fun asked(ask: Ask) { asked += ask }
     }
+    private val store = data.store
+    private val ms = now.toInstant().toEpochMilli()
     private val writer = Token("rel_" + "w".repeat(40), Access.WRITE)
     private val reader = Token("rel_" + "r".repeat(40), Access.READ)
     private val handler = McpHandler({ listOf(writer, reader) }, data, "0.1.0")
@@ -51,16 +58,25 @@ class McpTest {
     private fun tool(name: String, args: JSONObject, token: Token = writer) = rpc(token, "tools/call", JSONObject().put("name", name).put("arguments", args))
     private fun ok(name: String, args: JSONObject = JSONObject()) =
         tool(name, args).also { assertFalse(it.toString(), it.optBoolean("isError")) }.getJSONObject("structuredContent")
-    private fun code(name: String, args: JSONObject = JSONObject(), token: Token = writer) = tool(name, args, token).also { assertTrue(it.optBoolean("isError")) }
+    private fun code(name: String, args: JSONObject = JSONObject(), token: Token = writer) = tool(name, args, token).also { assertTrue(it.toString(), it.optBoolean("isError")) }
         .getJSONObject("structuredContent").getJSONObject("error").getString("code")
     private fun names(token: Token) = rpc(token, "tools/list").getJSONArray("tools").let { t -> (0 until t.length()).map { t.getJSONObject(it).getString("name") } }
+    private fun confirm(id: String, yes: Boolean = true) =
+        AskStore(values).resolve(id, yes, ms)?.let { AskStore.apply(it, store, now) { false } }
+
+    private val readTools = listOf("clock_alarms", "clock_next_alarm", "clock_world_time", "clock_timer_status", "clock_stopwatch_laps", "clock_cities",
+        "clock_prayer_times", "clock_confirmation_status")
+    private val writeTools = listOf("clock_alarm_create", "clock_alarm_update", "clock_alarm_enable", "clock_alarm_delete", "clock_alarm_skip_next",
+        "clock_alarm_dismiss", "clock_timer_start", "clock_timer_pause", "clock_timer_cancel", "clock_city_add", "clock_city_remove", "clock_city_move")
 
     @Test fun listsTheTools() {
-        assertEquals(listOf("clock_alarms", "clock_next_alarm", "clock_world_time", "clock_alarm_create", "clock_alarm_enable", "clock_alarm_delete"), names(writer))
-        assertEquals(listOf("clock_alarms", "clock_next_alarm", "clock_world_time"), names(reader))
+        assertEquals(readTools + writeTools, names(writer))
+        assertEquals(readTools, names(reader))
         val init = rpc(writer, "initialize")
         assertEquals("reloj", init.getJSONObject("serverInfo").getString("name"))
         assertEquals("redirect", init.getJSONObject("_meta").getJSONObject(McpHandler.TOKEN_META).getString("kind"))
+        val delete = rpc(writer, "tools/list").getJSONArray("tools").let { t -> (0 until t.length()).map { t.getJSONObject(it) } }.first { it.getString("name") == "clock_alarm_delete" }
+        assertTrue(delete.getJSONObject("annotations").getBoolean("destructiveHint"))
     }
 
     @Test fun readsAlarmsAndTime() {
@@ -69,6 +85,7 @@ class McpTest {
         val first = alarms.getJSONObject(0)
         assertEquals("06:02", first.getString("time")); assertEquals("2026-11-23T06:02-05:00", first.getString("next_ring"))
         assertEquals(JSONArray(listOf("mon", "tue", "wed", "thu", "fri")).toString(), first.getJSONArray("days").toString())
+        assertEquals(JSONObject.NULL, first.get("skipped_ring")); assertEquals(JSONObject.NULL, first.get("missed_at"))
         val next = ok("clock_next_alarm")
         assertEquals("Almuerzo", next.getJSONObject("alarm").getString("label")); assertEquals("6 h 54 min", next.getString("in_text"))
         val madrid = ok("clock_world_time", JSONObject().put("city", "madrid"))
@@ -76,16 +93,76 @@ class McpTest {
         assertEquals("Asia/Tokyo", ok("clock_world_time", JSONObject().put("city", "Asia/Tokyo")).getString("zone"))
     }
 
-    @Test fun createsSwitchesAndDeletes() {
+    @Test fun createsUpdatesAndSwitchesOn() {
         val made = ok("clock_alarm_create", JSONObject().put("time", "7:15").put("days", JSONArray(listOf("sat", "sun"))).put("label", "Correr")).getJSONObject("alarm")
         assertEquals("07:15", made.getString("time")); assertEquals("2026-11-21T07:15-05:00", made.getString("next_ring"))
         val id = made.getLong("id")
-        assertFalse(ok("clock_alarm_enable", JSONObject().put("id", id).put("enabled", false)).getJSONObject("alarm").getBoolean("enabled"))
-        assertEquals(JSONObject.NULL, ok("clock_alarms").getJSONArray("alarms").getJSONObject(1).get("next_ring"))
-        val dated = ok("clock_alarm_create", JSONObject().put("time", "20:00").put("date", "2026-12-24")).getJSONObject("alarm")
-        assertEquals("2026-12-24", dated.getString("date"))
-        assertEquals(id, ok("clock_alarm_delete", JSONObject().put("id", id)).getLong("deleted"))
+        val edited = ok("clock_alarm_update", JSONObject().put("id", id).put("time", "08:00").put("label", "Caminar").put("snooze_minutes", 5).put("snooze_times", 0))
+            .getJSONObject("alarm")
+        assertEquals("08:00", edited.getString("time")); assertEquals("Caminar", edited.getString("label")); assertEquals(JSONObject.NULL, edited.get("snooze"))
+        assertEquals("2026-12-24", ok("clock_alarm_update", JSONObject().put("id", id).put("date", "2026-12-24")).getJSONObject("alarm").getString("date"))
+        assertTrue(store.get(id)!!.days.isEmpty())                                   // a date replaces the days
+        store.save(store.get(id)!!.copy(enabled = false))
+        assertTrue(ok("clock_alarm_enable", JSONObject().put("id", id).put("enabled", true)).getJSONObject("alarm").getBoolean("enabled"))
         assertEquals(3, store.list().size); assertEquals(4, changes)
+    }
+
+    /** The AI never deletes, switches off, skips or dismisses by itself: it asks, and only «Confirmar» on the phone does it. */
+    @Test fun silencingAlarmsWaitsForThePhone() {
+        val off = ok("clock_alarm_enable", JSONObject().put("id", 1).put("enabled", false))
+        assertEquals("pending_confirmation", off.getString("status")); assertTrue(store.get(1)!!.enabled)
+        val delete = ok("clock_alarm_delete", JSONObject().put("ids", JSONArray(listOf(1, 2))))
+        assertEquals("delete", delete.getString("action")); assertEquals(2, store.list().size)
+        val skip = ok("clock_alarm_skip_next", JSONObject().put("id", 2))      // 13:30 today: within 24 h
+        assertEquals(3, asked.size); assertEquals(0, changes)
+        val status = ok("clock_confirmation_status", JSONObject().put("request_id", delete.getString("request_id")))
+        assertEquals("pending_confirmation", status.getString("status"))
+        confirm(delete.getString("request_id"), yes = false)
+        assertEquals("rejected", ok("clock_confirmation_status", JSONObject().put("request_id", delete.getString("request_id"))).getString("status"))
+        assertEquals(2, store.list().size)
+        confirm(skip.getString("request_id"))
+        assertFalse(store.get(2)!!.enabled)                                      // a one-off alarm: skipping its ring switches it off
+        confirm(off.getString("request_id"))
+        assertFalse(store.get(1)!!.enabled)
+        val ids = ok("clock_alarm_delete", JSONObject().put("id", 1)).getString("request_id")
+        confirm(ids); assertEquals(1, store.list().size)
+        // A request expires after 10 minutes.
+        val late = AskStore(values).add(com.zirakusa.reloj.data.AskKind.DELETE, listOf(2), ms - AskStore.TTL_MS - 1)
+        assertEquals("expired", ok("clock_confirmation_status", JSONObject().put("request_id", late.id)).getString("status"))
+    }
+
+    @Test fun skipNextAndDismissRules() {
+        store.save(Alarm(id = 5, hour = 6, minute = 0, days = setOf(DayOfWeek.WEDNESDAY)))          // next on Wednesday: 4 days away
+        assertEquals("TOO_FAR", code("clock_alarm_skip_next", JSONObject().put("id", 5)))
+        store.save(store.get(2)!!.copy(enabled = false))
+        assertEquals("NOT_RINGING", code("clock_alarm_skip_next", JSONObject().put("id", 2)))
+        assertEquals("NOT_SNOOZED", code("clock_alarm_dismiss", JSONObject().put("id", 1)))
+        store.save(store.get(1)!!.copy(snoozedUntil = ms + 300_000, snoozed = 1))
+        val d = ok("clock_alarm_dismiss", JSONObject().put("id", 1))
+        confirm(d.getString("request_id"))
+        assertEquals(0L, store.get(1)!!.snoozedUntil); assertTrue(store.get(1)!!.enabled)          // repeating: still on
+    }
+
+    @Test fun timerStopwatchCitiesAndPrayers() {
+        assertEquals("idle", ok("clock_timer_status").getString("state"))
+        val t = ok("clock_timer_start", JSONObject().put("seconds", 300).put("label", "Té"))
+        assertEquals("running", t.getString("state")); assertEquals("05:00", t.getString("left_text")); assertEquals("Té", t.getString("label"))
+        assertEquals("paused", ok("clock_timer_pause", JSONObject().put("paused", true)).getString("state"))
+        assertEquals("running", ok("clock_timer_pause", JSONObject().put("paused", false)).getString("state"))
+        assertEquals("idle", ok("clock_timer_cancel").getString("state"))
+        data.settings.stopwatch = Stopwatch(false, 0, 32_340, listOf(12_000, 32_000))
+        val laps = ok("clock_stopwatch_laps")
+        assertEquals("00:32.34", laps.getString("elapsed_text")); assertEquals(2, laps.getJSONArray("laps").length())
+        assertEquals(20_000, laps.getJSONArray("laps").getJSONObject(1).getLong("lap_ms"))
+        ok("clock_city_add", JSONObject().put("city", "Madrid")); ok("clock_city_add", JSONObject().put("city", "Tokio"))
+        assertTrue(ok("clock_city_add", JSONObject().put("city", "madrid")).getBoolean("already"))
+        assertEquals(JSONArray(listOf("Tokio", "Madrid")).toString(), ok("clock_city_move", JSONObject().put("city", "Tokio").put("position", 1)).getJSONArray("cities").toString())
+        assertEquals("Tokio", ok("clock_cities").getJSONArray("cities").getJSONObject(0).getString("city"))
+        assertEquals(1, ok("clock_city_remove", JSONObject().put("city", "Madrid")).getJSONArray("cities").length())
+        data.settings.prayersOn = true; data.settings.prayers = PrayerConfig("Quito", -0.18, -78.47)
+        val p = ok("clock_prayer_times", JSONObject().put("date", "2026-11-21"))
+        assertEquals("Quito", p.getString("place")); assertTrue(p.toString(), p.getJSONObject("times").getString("dhuhr") in listOf("11:58", "11:59", "12:00", "12:01", "12:02"))
+        assertTrue(p.toString(), p.getString("hijri").contains("1448"))
     }
 
     @Test fun badArgumentsAreRefused() {
@@ -98,18 +175,45 @@ class McpTest {
         assertEquals("BAD_ARGUMENT", code("clock_alarm_create", JSONObject().put("time", "07:00").put("label", "x".repeat(61))))
         assertEquals("BAD_ARGUMENT", code("clock_alarm_enable", JSONObject().put("id", "1").put("enabled", true)))
         assertEquals("BAD_ARGUMENT", code("clock_alarm_enable", JSONObject().put("id", 1).put("enabled", "yes")))
+        assertEquals("BAD_ARGUMENT", code("clock_alarm_update", JSONObject().put("id", 1).put("snooze_minutes", 7)))
+        assertEquals("BAD_ARGUMENT", code("clock_alarm_update", JSONObject().put("id", 1).put("enabled", false)))       // cannot switch off
+        assertEquals("BAD_ARGUMENT", code("clock_alarm_delete", JSONObject()))
+        assertEquals("BAD_ARGUMENT", code("clock_alarm_delete", JSONObject().put("id", 1).put("ids", JSONArray(listOf(2)))))
+        assertEquals("BAD_ARGUMENT", code("clock_alarm_delete", JSONObject().put("ids", JSONArray(listOf("uno")))))
+        assertEquals("BAD_ARGUMENT", code("clock_alarm_skip_next", JSONObject().put("id", 1.5)))
         assertEquals("BAD_ARGUMENT", code("clock_world_time", JSONObject().put("city", 5)))
-        assertEquals(2, store.list().size)
+        assertEquals("BAD_ARGUMENT", code("clock_timer_start", JSONObject().put("seconds", 0)))
+        assertEquals("BAD_ARGUMENT", code("clock_timer_start", JSONObject().put("seconds", 60).put("label", "x".repeat(41))))
+        assertEquals("BAD_ARGUMENT", code("clock_timer_pause", JSONObject().put("paused", "sí")))
+        assertEquals("BAD_ARGUMENT", code("clock_city_move", JSONObject().put("city", "Madrid")))
+        assertEquals("BAD_ARGUMENT", code("clock_prayer_times", JSONObject().put("date", "ayer")))
+        assertEquals("BAD_ARGUMENT", code("clock_confirmation_status", JSONObject().put("request_id", 3)))
+        ok("clock_city_add", JSONObject().put("city", "Madrid"))
+        assertEquals("BAD_ARGUMENT", code("clock_city_move", JSONObject().put("city", "Madrid").put("position", 2)))
+        assertEquals(2, store.list().size); assertTrue(asked.isEmpty())
     }
 
     @Test fun notFoundUnknownAndReadOnly() {
         assertEquals("NOT_FOUND", code("clock_alarm_delete", JSONObject().put("id", 99)))
+        assertEquals("NOT_FOUND", code("clock_alarm_delete", JSONObject().put("ids", JSONArray(listOf(1, 99)))))
         assertEquals("NOT_FOUND", code("clock_alarm_enable", JSONObject().put("id", 99).put("enabled", true)))
+        assertEquals("NOT_FOUND", code("clock_alarm_update", JSONObject().put("id", 99).put("time", "07:00")))
+        assertEquals("NOT_FOUND", code("clock_alarm_skip_next", JSONObject().put("id", 99)))
+        assertEquals("NOT_FOUND", code("clock_alarm_dismiss", JSONObject().put("id", 99)))
         assertEquals("NOT_FOUND", code("clock_world_time", JSONObject().put("city", "Atlántida")))
+        assertEquals("NOT_FOUND", code("clock_timer_pause", JSONObject().put("paused", true)))
+        assertEquals("NOT_FOUND", code("clock_timer_cancel"))
+        assertEquals("NOT_FOUND", code("clock_city_add", JSONObject().put("city", "Atlántida")))
+        assertEquals("NOT_FOUND", code("clock_city_remove", JSONObject().put("city", "Madrid")))
+        assertEquals("NOT_FOUND", code("clock_city_move", JSONObject().put("city", "Madrid").put("position", 1)))
+        assertEquals("NOT_FOUND", code("clock_prayer_times"))                       // Oraciones off
+        assertEquals("NOT_FOUND", code("clock_confirmation_status", JSONObject().put("request_id", "c000")))
         assertEquals("UNKNOWN_TOOL", code("clock_shell", JSONObject()))
-        assertEquals("READ_ONLY", code("clock_alarm_delete", JSONObject().put("id", 1), reader))
+        writeTools.forEach { assertEquals(it, "READ_ONLY", code(it, JSONObject(), reader)) }
+        assertEquals("idle", tool("clock_timer_status", JSONObject(), reader).getJSONObject("structuredContent").getString("state"))
         store.list().forEach { store.save(it.copy(enabled = false)) }
         assertEquals(JSONObject.NULL, ok("clock_next_alarm").get("alarm"))
+        assertEquals(CountDown(), data.settings.timer)
     }
 
     @Test fun wrongAndPausedTokensAreRefused() = runBlocking {

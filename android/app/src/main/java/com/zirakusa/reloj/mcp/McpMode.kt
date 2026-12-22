@@ -6,9 +6,6 @@ import android.os.Looper
 import androidx.core.content.edit
 import com.zirakusa.reloj.AlarmScheduler
 import com.zirakusa.reloj.BuildConfig
-import com.zirakusa.reloj.data.Alarm
-import com.zirakusa.reloj.data.AlarmStore
-import com.zirakusa.reloj.data.Settings
 import com.zirakusa.reloj.data.SharedValues
 
 /**
@@ -45,14 +42,8 @@ object McpMode {
 
 }
 
-/** The real alarms for the tools: the same preferences as the screens; every change is rescheduled and shown. */
-class LiveData(private val context: Context) : ClockData {
-    private val values = SharedValues(context)
-    private val store = AlarmStore(values)
+/** The real values for the tools: the same preferences as the screens; every change is rescheduled, redrawn and shown. */
+class LiveData(private val context: Context) : ClockData(SharedValues(context)) {
     private val main = Handler(Looper.getMainLooper())
-    override fun alarms() = store.list()
-    override fun save(alarm: Alarm) = store.save(alarm).also { changed() }
-    override fun delete(id: Long) = store.delete(id).also { if (it) changed() }
-    override fun skipHolidays() = Settings(values).skipHolidays
-    private fun changed() { AlarmScheduler.sync(context); main.post { McpMode.onChanged() } }
+    override fun changed() { AlarmScheduler.sync(context); main.post { McpMode.onChanged() } }
 }

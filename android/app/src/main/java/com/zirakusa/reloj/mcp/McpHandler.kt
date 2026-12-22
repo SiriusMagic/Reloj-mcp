@@ -44,15 +44,16 @@ class McpHandler(private val tokens: () -> List<Token>, private val data: ClockD
                 .put("capabilities", JSONObject().put("tools", JSONObject().put("listChanged", false)))
                 .put("serverInfo", JSONObject().put("name", "reloj").put("title", "Reloj").put("version", version))
                 .put("instructions", "The phone's alarm clock (Reloj). clock_alarms lists the alarms, clock_next_alarm says which rings next, " +
-                    "clock_world_time gives the time in a city or time zone. With a read-and-write token the AI can also create, " +
-                    "switch on or off and delete alarms (clock_alarm_create, clock_alarm_enable, clock_alarm_delete). Times are 24 h " +
-                    "local to the phone. " +
-                    "Errors carry a code (structuredContent.error.code).")
+                    "clock_world_time and clock_cities give times in cities, clock_timer_status and clock_stopwatch_laps read the timer and " +
+                    "stopwatch, clock_prayer_times the prayer times when that module is on. With a read-and-write token the AI can also " +
+                    "create and edit alarms, start, pause or cancel the timer and arrange the cities. Deleting, switching off, skipping " +
+                    "or dismissing an alarm only asks: the person confirms on the phone (clock_confirmation_status). Times are 24 h " +
+                    "local to the phone. Errors carry a code (structuredContent.error.code).")
                 .put("_meta", JSONObject().put(TOKEN_META, JSONObject().put("name", token.name).put("kind", "redirect").put("mode", token.access.key)))
             "ping" -> JSONObject()
             "tools/list" -> JSONObject().put("tools", JSONArray(ClockTools.available(token.access).map {
                 JSONObject().put("name", it.name).put("description", it.description).put("inputSchema", it.schema)
-                    .put("annotations", JSONObject().put("readOnlyHint", !it.write).put("destructiveHint", false))
+                    .put("annotations", JSONObject().put("readOnlyHint", !it.write).put("destructiveHint", it.destructive))
             }))
             "tools/call" -> call(params, token)
             "resources/list" -> JSONObject().put("resources", JSONArray())
