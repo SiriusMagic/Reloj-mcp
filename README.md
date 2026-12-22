@@ -16,7 +16,8 @@ de Stone, Luma, Calculadora, Notas, Filem y Nivel: tu IA (Claude, ChatGPT…) pu
   elimina con «Deshacer»; «Seleccionar» varias para eliminarlas tras preguntar. Editor con ruedas (12 o 24 h), Repetir,
   fecha específica, Desactivar una vez suene, Sonido (propios con **Añadir nuevo** o del teléfono), Etiqueta, Posponer y
   Vibrar (7 patrones).
-- **Sonar:** a la hora exacta aunque el teléfono duerma, también **antes de desbloquear tras reiniciar**; volumen que
+- **Sonar:** a la hora exacta aunque el teléfono duerma, también **antes de desbloquear tras reiniciar** (solo las
+  alarmas y sus ajustes están en el almacenamiento de arranque directo; lo demás espera al desbloqueo); volumen que
   sube poco a poco (muy bajo durante una llamada); Posponer, Detener o deslizar hacia arriba; botones de volumen y
   encendido configurables. **Avisos:** próxima alarma con «Saltar la próxima», pospuesta con «Descartar» y perdida.
 - **Reloj mundial:** analógico ↔ digital al tocarlo, ciudades con diferencia horaria, reordenar arrastrando, ciudad de
@@ -25,7 +26,7 @@ de Stone, Luma, Calculadora, Notas, Filem y Nivel: tu IA (Claude, ChatGPT…) pu
   agotado con +1 min, Repetir y deslizar.
 - **Cronómetro:** centésimas, hasta 99 vueltas (rápida y lenta marcadas), notificación y «Copiar vueltas».
 - **Escritorio:** widgets (reloj, dos zonas, 3 ciudades, próxima alarma, temporizador y cronómetro), salvapantallas
-  con modo nocturno y atajos del icono (Nueva alarma, Cronómetro, Nuevo temporizador).
+  con modo nocturno y atajos del icono (Nueva alarma, Cronómetro, Nuevo temporizador; solo abren la pantalla).
 - **Oraciones** (oculto de fábrica): horarios calculados en el teléfono para el lugar que escribes, con alarmas.
 - **Ajustes:** festivos (Ecuador), volumen de alarma, subida gradual, Silenciar tras, aviso previo, posponer de las
   nuevas, botones, inicio de semana, ciudad de residencia, temporizador (vibrar, pantalla de bloqueo), cronómetro,
@@ -36,9 +37,13 @@ de Stone, Luma, Calculadora, Notas, Filem y Nivel: tu IA (Claude, ChatGPT…) pu
   `clock_confirmation_status`; con escritura `clock_alarm_create`, `clock_alarm_update`, `clock_alarm_enable`,
   `clock_alarm_delete`, `clock_alarm_skip_next`, `clock_alarm_dismiss`, `clock_timer_start`, `clock_timer_pause`,
   `clock_timer_cancel`, `clock_city_add`, `clock_city_remove`, `clock_city_move`. **Eliminar, apagar, saltar y
-  descartar alarmas solo piden**: nada cambia hasta que confirmas en el teléfono.
-- **Órdenes de Android:** poner alarma y temporizador, ver alarmas y temporizadores; descartar y posponer abren Reloj
-  (nunca en silencio).
+  descartar alarmas solo piden**: nada cambia hasta que confirmas en el teléfono. Sin confirmar, Arka puede crear
+  alarmas, encender una apagada y editar hora, días, fecha, etiqueta y posposición (eso cambia cuándo suena), sin
+  deshacer una posposición en curso ni un salto confirmado. No hay herramienta para posponer: solo tiene sentido con la
+  alarma sonando, delante de la persona.
+- **Órdenes de Android:** poner alarma (sin «sin mostrar» abre el editor rellenado; con él crea la nueva y deja
+  igual una que ya exista), poner temporizador (nunca reemplaza uno en marcha), ver alarmas y temporizadores; descartar
+  y posponer abren Reloj (nunca en silencio).
 - **Resumen para Inicio:** próxima alarma, temporizador y cronómetro.
 - Sin anuncios, estadísticas, cuentas ni permiso de internet. Licencia Apache 2.0 ([`LICENSE`](LICENSE)).
 
