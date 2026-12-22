@@ -178,7 +178,8 @@ private val tabIcons = mapOf(
 
 /** A request from the AI (or another app) that silences alarms: nothing happens until «Confirmar» here. */
 @Composable private fun AskDialog(state: ClockState, ask: com.zirakusa.reloj.data.Ask) {
-    val which = state.alarms.filter { it.id in ask.alarmIds }.map { a -> timeParts(a.hour, a.minute, state.h24).let { (t, h) -> listOfNotNull(t, h, a.label.ifBlank { null }).joinToString(" ") } }
+    val which = if (ask.kind == com.zirakusa.reloj.data.AskKind.REMOVE_CITY) ask.cities.mapNotNull(com.zirakusa.reloj.data.Cities::byId).map { it.name }
+    else state.alarms.filter { it.id in ask.alarmIds }.map { a -> timeParts(a.hour, a.minute, state.h24).let { (t, h) -> listOfNotNull(t, h, a.label.ifBlank { null }).joinToString(" ") } }
     AlertDialog({}, title = { Text(stringResource(R.string.confirm_title)) },
         text = { Text(stringResource(Notices.askText(ask.kind), ask.from, which.joinToString(", "))) },
         confirmButton = { TextButton({ state.answer(ask, true) }) { Text(stringResource(R.string.confirm), color = ClockColors.Danger) } },

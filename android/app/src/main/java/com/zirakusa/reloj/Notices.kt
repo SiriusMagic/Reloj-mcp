@@ -157,7 +157,8 @@ object Notices {
     }
 
     private fun askNotice(context: Context, ask: Ask, alarms: List<Alarm>): Notification {
-        val which = alarms.filter { it.id in ask.alarmIds }.joinToString(", ") { a -> "%02d:%02d".format(a.hour, a.minute) + a.label.let { if (it.isBlank()) "" else " $it" } }
+        val which = if (ask.kind == AskKind.REMOVE_CITY) ask.cities.mapNotNull(com.zirakusa.reloj.data.Cities::byId).joinToString(", ") { it.name }
+            else alarms.filter { it.id in ask.alarmIds }.joinToString(", ") { a -> "%02d:%02d".format(a.hour, a.minute) + a.label.let { if (it.isBlank()) "" else " $it" } }
         val text = context.getString(askText(ask.kind), ask.from, which)
         val confirm = action(context, R.string.confirm, ControlReceiver.CONFIRM, text = ask.id)
         val reject = action(context, R.string.reject, ControlReceiver.REJECT, text = ask.id)
@@ -172,6 +173,7 @@ object Notices {
         AskKind.DISABLE -> R.string.ask_disable
         AskKind.SKIP -> R.string.ask_skip
         AskKind.DISMISS -> R.string.ask_dismiss
+        AskKind.REMOVE_CITY -> R.string.ask_remove_city
     }
 
     private fun time(context: Context, at: ZonedDateTime): String = if (DateFormat.is24HourFormat(context)) "%02d:%02d".format(at.hour, at.minute)

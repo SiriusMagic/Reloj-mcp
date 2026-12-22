@@ -101,7 +101,7 @@ object ClockTools {
         Tool("clock_timer_pause", "Pauses (true) or resumes (false) the timer.", true, schema(listOf("paused"), "paused" to prop("boolean", "true = pause."))),
         Tool("clock_timer_cancel", "Cancels the timer.", true, schema(emptyList())),
         Tool("clock_city_add", "Adds a city of the catalog to «Reloj mundial» (at the end).", true, schema(listOf("city"), city)),
-        Tool("clock_city_remove", "Removes a city from «Reloj mundial».", true, schema(listOf("city"), city)),
+        Tool("clock_city_remove", "Asks to remove a city from «Reloj mundial».$ASKS", true, schema(listOf("city"), city), destructive = true),
         Tool("clock_city_move", "Moves a city of «Reloj mundial» to a position (1 = first).", true,
             schema(listOf("city", "position"), city, "position" to prop("integer", "1 = first."))),
     )
@@ -180,8 +180,10 @@ object ClockTools {
             }
             "clock_city_remove" -> {
                 val c = listed(text(args, "city"), data)
-                data.settings.cities = data.settings.cities - c.id; data.changed()
-                JSONObject().put("cities", JSONArray(data.settings.cities.mapNotNull(Cities::byId).map { it.name }))
+                val ask = data.asks.add(AskKind.REMOVE_CITY, emptyList(), ms, cities = listOf(c.id))
+                data.asked(ask)
+                askJson(ask).put("cities", JSONArray(listOf(c.name)))
+                    .put("message", "Waiting for the person to confirm on the phone (expires in ${AskStore.TTL_MS / 60_000} minutes).")
             }
             else -> { // clock_city_move
                 val c = listed(text(args, "city"), data)

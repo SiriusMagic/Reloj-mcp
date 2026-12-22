@@ -62,7 +62,7 @@ class McpTest {
         .getJSONObject("structuredContent").getJSONObject("error").getString("code")
     private fun names(token: Token) = rpc(token, "tools/list").getJSONArray("tools").let { t -> (0 until t.length()).map { t.getJSONObject(it).getString("name") } }
     private fun confirm(id: String, yes: Boolean = true) =
-        AskStore(values).resolve(id, yes, ms)?.let { AskStore.apply(it, store, now) { false } }
+        AskStore(values).resolve(id, yes, ms)?.let { AskStore.apply(it, store, now, data.settings) { false } }
 
     private val readTools = listOf("clock_alarms", "clock_next_alarm", "clock_world_time", "clock_timer_status", "clock_stopwatch_laps", "clock_cities",
         "clock_prayer_times", "clock_confirmation_status")
@@ -144,6 +144,10 @@ class McpTest {
         // A new time moves the skip to the same day: Monday is still skipped, at 6:30 now.
         val moved = ok("clock_alarm_update", JSONObject().put("id", 1).put("time", "06:30")).getJSONObject("alarm")
         assertEquals("2026-11-23T06:30-05:00", moved.getString("skipped_ring")); assertEquals("2026-11-21T06:41:40-05:00", moved.getString("next_ring"))
+        // Switching on an alarm that is off keeps its pending snooze.
+        store.save(store.get(1)!!.copy(enabled = false, snoozedUntil = ms + 120_000, snoozed = 2))
+        assertTrue(ok("clock_alarm_enable", JSONObject().put("id", 1).put("enabled", true)).getJSONObject("alarm").getBoolean("enabled"))
+        assertEquals(ms + 120_000, store.get(1)!!.snoozedUntil); assertEquals(2, store.get(1)!!.snoozed)
         store.save(store.get(1)!!.copy(enabled = false, snoozedUntil = 0, snoozed = 0))
         assertTrue(ok("clock_alarm_enable", JSONObject().put("id", 1).put("enabled", true)).getJSONObject("alarm").getBoolean("enabled"))
         assertEquals("2026-11-23T06:30-05:00", ok("clock_alarms").getJSONArray("alarms").getJSONObject(0).getString("skipped_ring"))
@@ -183,7 +187,13 @@ class McpTest {
         assertTrue(ok("clock_city_add", JSONObject().put("city", "madrid")).getBoolean("already"))
         assertEquals(JSONArray(listOf("Tokio", "Madrid")).toString(), ok("clock_city_move", JSONObject().put("city", "Tokio").put("position", 1)).getJSONArray("cities").toString())
         assertEquals("Tokio", ok("clock_cities").getJSONArray("cities").getJSONObject(0).getString("city"))
-        assertEquals(1, ok("clock_city_remove", JSONObject().put("city", "Madrid")).getJSONArray("cities").length())
+        // Removing a city asks on the phone, like deleting an alarm.
+        val remove = ok("clock_city_remove", JSONObject().put("city", "Madrid"))
+        assertEquals("pending_confirmation", remove.getString("status")); assertEquals("remove_city", remove.getString("action"))
+        assertEquals(2, data.settings.cities.size)
+        confirm(remove.getString("request_id"), yes = false); assertEquals(2, data.settings.cities.size)
+        confirm(ok("clock_city_remove", JSONObject().put("city", "Madrid")).getString("request_id"))
+        assertEquals(listOf("Tokio"), ok("clock_cities").getJSONArray("cities").let { c -> (0 until c.length()).map { c.getJSONObject(it).getString("city") } })
         data.settings.prayersOn = true; data.settings.prayers = PrayerConfig("Quito", -0.18, -78.47)
         val p = ok("clock_prayer_times", JSONObject().put("date", "2026-11-21"))
         assertEquals("Quito", p.getString("place")); assertTrue(p.toString(), p.getJSONObject("times").getString("dhuhr") in listOf("11:58", "11:59", "12:00", "12:01", "12:02"))

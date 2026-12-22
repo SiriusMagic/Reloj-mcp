@@ -175,8 +175,8 @@ class ClockState(values: KeyValues, private val clock: () -> ZonedDateTime = Zon
 
     // Confirmations asked by the AI
     fun answer(ask: Ask, confirmed: Boolean) {
-        askStore.resolve(ask.id, confirmed, millis)?.let { AskStore.apply(it, store, now, holiday) }
-        asks = askStore.waiting(millis); changed()
+        askStore.resolve(ask.id, confirmed, millis)?.let { AskStore.apply(it, store, now, settings, holiday) }
+        reload(); changed()
     }
 
     // «Reloj mundial»

@@ -42,7 +42,7 @@ class ControlReceiver : BroadcastReceiver() {
             SW_LAP -> settings.stopwatch = settings.stopwatch.lap(now)
             SW_RESET -> settings.stopwatch = Stopwatch()
             CONFIRM, REJECT -> AskStore(values).resolve(intent.getStringExtra(EXTRA_ASK).orEmpty(), intent.action == CONFIRM, now)?.let { ask ->
-                AskStore.apply(ask, store, ZonedDateTime.now(), holiday)
+                AskStore.apply(ask, store, ZonedDateTime.now(), settings, holiday)
             }
             else -> return
         }
