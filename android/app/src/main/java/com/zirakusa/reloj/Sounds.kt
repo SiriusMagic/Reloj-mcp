@@ -10,6 +10,7 @@ import android.os.Looper
 import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.core.net.toUri
+import com.zirakusa.reloj.data.RingVolume
 import com.zirakusa.reloj.data.Sound
 import com.zirakusa.reloj.data.SoundFiles
 import com.zirakusa.reloj.data.SoundKind
@@ -70,17 +71,22 @@ object Sounds {
     }
 }
 
-/** Plays a sound on the alarm stream, looping; [rising] starts soft and reaches full volume in 30 s. */
-class Player(private val context: Context) {
+/**
+ * Plays a sound on the alarm stream, looping; [rising] starts soft and reaches full volume in 30 s. [inCall] (asked every
+ * second while it plays) turns it down to 1/8 during a phone call, with no phone permission: Android's audio mode says so.
+ */
+class Player(private val context: Context, private val inCall: () -> Boolean = { false }) {
     private var player: MediaPlayer? = null
     private val handler = Handler(Looper.getMainLooper())
+    private var rising = false
 
     fun play(sound: Sound, rising: Boolean = false, loop: Boolean = true) {
         stop()
         val uri = Sounds.uri(context, sound) ?: return
         player = open(uri) ?: open(Sounds.defaultUri(context)) ?: return
         player?.isLooping = loop
-        if (rising) rise(0) else player?.setVolume(1f, 1f)
+        this.rising = rising
+        rise(0)
         player?.start()
     }
 
@@ -93,9 +99,9 @@ class Player(private val context: Context) {
     }.getOrNull()
 
     private fun rise(step: Int) {
-        val v = (0.15f + 0.85f * step / 30f).coerceAtMost(1f)
-        player?.setVolume(v, v)
-        if (step < 30) handler.postDelayed({ rise(step + 1) }, 1000)
+        val v = RingVolume.at(step, rising, inCall())
+        player?.runCatching { setVolume(v, v) }
+        if (player != null) handler.postDelayed({ rise(step + 1) }, 1000)
     }
 
     fun stop() {
