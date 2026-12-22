@@ -81,27 +81,68 @@ class Settings(private val kv: KeyValues) {
 }
 
 /**
- * The phone's preferences file «reloj» (kept out of backups). The alarm receiver and the MCP tools read the same. It lives
- * in the device-protected storage, so alarms can ring after a restart before the phone is first unlocked; the file of
- * older versions is moved there once, as soon as the phone is unlocked.
+ * Two stores in one: what must be read to ring alarms before the phone is first unlocked after a restart ([device]:
+ * alarms and their settings) and everything else ([private]: places, cities, timers, stopwatch, requests from Arka),
+ * which Android keeps encrypted until unlock. Before unlock [private] may be unreadable: reads give null, writes are
+ * dropped. Pure; unit tested.
+ */
+class SplitValues(private val device: KeyValues, private val private: KeyValues) : KeyValues {
+    override fun get(key: String): String? = (if (isPrivate(key)) private else device).get(key)
+    override fun put(key: String, value: String?) = (if (isPrivate(key)) private else device).put(key, value)
+
+    /** Moves the private keys an older version left in [device] ([deviceKeys]: all its keys) to [private] (once unlocked). */
+    fun migrate(deviceKeys: Collection<String>) {
+        deviceKeys.filter(::isPrivate).forEach { key -> device.get(key)?.let { private.put(key, it); device.put(key, null) } }
+    }
+
+    companion object {
+        /** What never sits in the device-protected storage. */
+        val PRIVATE = setOf("prayer_config", "prayers", "home_city", "cities", "timer", "timer_name", "last_timer", "presets", "stopwatch", "asks")
+        fun isPrivate(key: String) = key in PRIVATE || key.startsWith("widget_")
+    }
+}
+
+/** Reads and writes that fail before the first unlock (the credential-protected storage is locked) do nothing. */
+private class LockedSafe(private val prefs: () -> android.content.SharedPreferences) : KeyValues {
+    override fun get(key: String): String? = runCatching { prefs().getString(key, null) }.getOrNull()
+    override fun put(key: String, value: String?) {
+        runCatching { prefs().edit(commit = true) { if (value == null) remove(key) else putString(key, value) } }
+    }
+}
+
+/**
+ * Reloj's preferences (kept out of backups), read the same by the screens, the alarm receiver and the MCP tools. File
+ * «reloj» lives in the device-protected storage with only what ringing needs, so alarms ring after a restart before
+ * the first unlock; file «reloj_private» (normal, encrypted until unlock) has the rest ([SplitValues.PRIVATE]). Older
+ * versions' values are moved to their place once the phone is unlocked.
  */
 class SharedValues(context: android.content.Context) : KeyValues {
-    private val prefs = storage(context.applicationContext).getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE)
+    private val app = context.applicationContext
+    private val split = SplitValues(
+        LockedSafe { storage(app).getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE) },
+        LockedSafe { app.getSharedPreferences(PRIVATE_FILE, android.content.Context.MODE_PRIVATE) })
+
+    init {
+        if (!moved && unlocked(app)) synchronized(Companion) {
+            if (!moved) { runCatching { split.migrate(storage(app).getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE).all.keys.toList()) }; moved = true }
+        }
+    }
 
     private companion object {
         const val FILE = "reloj"
+        const val PRIVATE_FILE = "reloj_private"
         @Volatile var moved = false
+        @Volatile var movedFile = false
+        fun unlocked(app: android.content.Context) = app.getSystemService(android.os.UserManager::class.java)?.isUserUnlocked != false
         fun storage(app: android.content.Context): android.content.Context {
             val device = app.createDeviceProtectedStorageContext()
-            if (!moved && app.getSystemService(android.os.UserManager::class.java)?.isUserUnlocked != false) {
-                synchronized(this) { if (!moved) { runCatching { device.moveSharedPreferencesFrom(app, FILE) }; moved = true } }
+            if (!movedFile && unlocked(app)) {
+                synchronized(this) { if (!movedFile) { runCatching { device.moveSharedPreferencesFrom(app, FILE) }; movedFile = true } }
             }
             return device
         }
     }
 
-    override fun get(key: String): String? = prefs.getString(key, null)
-    override fun put(key: String, value: String?) {
-        prefs.edit(commit = true) { if (value == null) remove(key) else putString(key, value) }
-    }
+    override fun get(key: String): String? = split.get(key)
+    override fun put(key: String, value: String?) = split.put(key, value)
 }

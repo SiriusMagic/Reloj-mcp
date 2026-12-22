@@ -60,9 +60,38 @@ class FeaturesTest {
         assertEquals(0L, Schedule.skipNext(snoozed, now)!!.snoozedUntil)
         assertNull(Schedule.skipNext(a.copy(enabled = false), now))
         assertEquals(0L, skipped.dismissed().skipAt)
+        val later = skipped.copy(hour = 7)
+        assertEquals(ZonedDateTime.of(2026, 11, 23, 7, 0, 0, 0, zone).toInstant().toEpochMilli(), Schedule.moveSkip(skipped, later, zone))
+        assertEquals(skipped.skipAt, Schedule.moveSkip(skipped, skipped.copy(label = "x"), zone))
         // The skip survives saving.
         val store = AlarmStore(MapValues()); store.save(skipped)
         assertEquals(skipped.skipAt, store.get(1)!!.skipAt)
+    }
+
+    /** Only what ringing needs sits in the device-protected storage; older values move to the private one. */
+    @Test fun privateValuesStayOutOfDeviceStorage() {
+        val device = MapValues(); val private = MapValues()
+        device.put("cities", "Madrid|Europe/Madrid"); device.put("prayer_config", "{}"); device.put("asks", "[]"); device.put("widget_7", "x")
+        device.put("alarms", "[]"); device.put("rising", "1")
+        val split = com.zirakusa.reloj.data.SplitValues(device, private)
+        split.migrate(listOf("cities", "prayer_config", "asks", "widget_7", "alarms", "rising"))
+        listOf("cities", "prayer_config", "asks", "widget_7").forEach { assertNull(it, device.get(it)); assertNotNull(it, private.get(it)) }
+        assertEquals("[]", device.get("alarms")); assertEquals("1", device.get("rising")); assertNull(private.get("alarms"))
+        val s = Settings(split)
+        s.homeCity = "Quito|America/Guayaquil"; s.timerName = "Té"; s.stopwatch = Stopwatch(false, 0, 5, emptyList())
+        assertNull(device.get("home_city")); assertNull(device.get("timer_name")); assertNull(device.get("stopwatch"))
+        assertEquals("Quito|America/Guayaquil", s.homeCity)
+        AlarmStore(split).save(Alarm(hour = 6, minute = 0)); assertNotNull(device.get("alarms")); assertNull(private.get("alarms"))
+        AskStore(split).add(AskKind.DELETE, listOf(1), 0); assertEquals("[]", device.get("asks") ?: "[]")
+        assertNotNull(private.get("asks"))
+        // The phone's real files: «reloj» (device-protected) keeps no private key.
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val shared = com.zirakusa.reloj.data.SharedValues(app)
+        shared.put("cities", "Tokio|Asia/Tokyo"); shared.put("ring_minutes", "5")
+        val deviceFile = app.createDeviceProtectedStorageContext().getSharedPreferences("reloj", android.content.Context.MODE_PRIVATE)
+        assertNull(deviceFile.getString("cities", null)); assertEquals("5", deviceFile.getString("ring_minutes", null))
+        assertEquals("Tokio|Asia/Tokyo", app.getSharedPreferences("reloj_private", android.content.Context.MODE_PRIVATE).getString("cities", null))
+        assertEquals("Tokio|Asia/Tokyo", shared.get("cities"))
     }
 
     @Test fun upcomingNoticeWindow() {
