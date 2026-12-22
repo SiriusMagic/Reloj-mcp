@@ -3,34 +3,47 @@
 Reloj, alarmas, reloj mundial, temporizador y cronómetro para Android, en negro con acento naranja. Parte de la familia
 de Stone, Luma, Calculadora, Notas, Filem y Nivel: tu IA (Claude, ChatGPT…) puede **leer y crear tus alarmas** por MCP.
 
-## Estado (0.8.0)
+## Estado (1.0.0)
 
-- **Alarma:** lista con interruptor y «lun a vie. La alarma sonará en 1 día»; tocar edita, mantener elimina.
-  «Agregar alarma» con ruedas (12 o 24 h según el teléfono), Repetir (días), Sonar en fecha específica (ruedas de mes,
-  día y año), Desactivar alarma una vez suene, Sonido de la alarma, Etiqueta, Posponer (minutos y veces) y Vibrar
-  mientras suena (7 patrones o ninguno).
-- **Sonido de la alarma:** «Sus sonidos» con **Añadir nuevo** (abre **Filem** si está instalado; si no, las apps de
-  archivos del teléfono) y los tonos de alarma del dispositivo, con escucha previa. Los sonidos añadidos se copian
-  dentro de Reloj.
-- **Sonar:** a la hora exacta aunque el teléfono duerma, sobre la pantalla de bloqueo, con volumen que sube poco a poco,
-  Posponer y Detener; se pospone solo tras 1–30 min. Reprograma al reiniciar o cambiar la hora.
-- **Reloj mundial:** reloj analógico; al tocarlo pasa a digital con segundos («6:40:54 a. m.»), con la fecha y «hora de
-  Ecuador». Ciudades con la diferencia horaria; «Seleccionar ciudad» de la A a la Z con índice y «Buscar ciudades».
-- **Temporizador:** ruedas h/m/s, temporizadores guardados (Reunión, Sueño, Ejercicio y los que agregues con nombre),
-  anillo con lo que falta, pausa, +1:00 y su propio sonido (campana).
-- **Cronómetro:** centésimas, vueltas (la más rápida y la más lenta marcadas).
-- **Ajustes:** Días festivos (Ecuador), subir el volumen poco a poco, Silenciar tras, sonidos del temporizador y del
-  cronómetro, **Conexión IPC con Gateway Hub**, Temas (Sistema, Claro, Oscuro, Negro y color de acento), privacidad y versión.
-- **Herramientas para Arka (IPC firmado):** `clock_alarms`, `clock_next_alarm`, `clock_world_time` y, con acceso de escritura,
-  `clock_alarm_create`, `clock_alarm_enable`, `clock_alarm_delete`. Mismo canal IPC con Gateway Hub (módulo `clock_`) que las
-  demás apps.
-- **Resumen para Inicio:** próxima alarma, temporizador y cronómetro en la pantalla «Hoy» de Inicio.
-- Sin anuncios ni estadísticas; sin permiso de internet.
+> **No probado en un teléfono real**: pasa las pruebas automáticas y lint, pero nadie lo ha usado aún en un teléfono.
+>
+> **Si tienes 0.8.1 o anterior:** 1.0.0 va firmada con otra clave, así que hay que **desinstalar Reloj una vez** e
+> instalar esta. Al desinstalar **se pierden las alarmas y los ajustes**: anótalos antes.
 
-- **Órdenes de Android:** «poner alarma» y «poner temporizador» desde el Asistente de la familia o cualquier asistente
-  (sin duplicar alarmas).
+- **Navegación:** barra de 4 pestañas abajo (Alarma, Reloj mundial, Temporizador, Cronómetro; Oraciones si la
+  enciendes), botón central con botones a los lados según la pestaña y menú «más» arriba.
+- **Alarma:** lista con interruptor y «lun a vie. La alarma sonará en 1 día»; tocar edita; deslizar a la izquierda
+  elimina con «Deshacer»; «Seleccionar» varias para eliminarlas tras preguntar. Editor con ruedas (12 o 24 h), Repetir,
+  fecha específica, Desactivar una vez suene, Sonido (propios con **Añadir nuevo** o del teléfono), Etiqueta, Posponer y
+  Vibrar (7 patrones).
+- **Sonar:** a la hora exacta aunque el teléfono duerma, también **antes de desbloquear tras reiniciar**; volumen que
+  sube poco a poco (muy bajo durante una llamada); Posponer, Detener o deslizar hacia arriba; botones de volumen y
+  encendido configurables. **Avisos:** próxima alarma con «Saltar la próxima», pospuesta con «Descartar» y perdida.
+- **Reloj mundial:** analógico ↔ digital al tocarlo, ciudades con diferencia horaria, reordenar arrastrando, ciudad de
+  residencia elegida a mano.
+- **Temporizador:** ruedas h/m/s, guardados con nombre e icono, notificación con pausa y +1 min, pantalla de tiempo
+  agotado con +1 min, Repetir y deslizar.
+- **Cronómetro:** centésimas, hasta 99 vueltas (rápida y lenta marcadas), notificación y «Copiar vueltas».
+- **Escritorio:** widgets (reloj, dos zonas, 3 ciudades, próxima alarma, temporizador y cronómetro), salvapantallas
+  con modo nocturno y atajos del icono (Nueva alarma, Cronómetro, Nuevo temporizador).
+- **Oraciones** (oculto de fábrica): horarios calculados en el teléfono para el lugar que escribes, con alarmas.
+- **Ajustes:** festivos (Ecuador), volumen de alarma, subida gradual, Silenciar tras, aviso previo, posponer de las
+  nuevas, botones, inicio de semana, ciudad de residencia, temporizador (vibrar, pantalla de bloqueo), cronómetro,
+  salvapantallas, Oraciones, **Conexión IPC con Gateway Hub** y los ajustes de la familia (temas, idioma, opiniones,
+  Sobre Reloj).
+- **Herramientas para Arka (IPC firmado, módulo `clock_`):** lectura `clock_alarms`, `clock_next_alarm`,
+  `clock_world_time`, `clock_timer_status`, `clock_stopwatch_laps`, `clock_cities`, `clock_prayer_times`,
+  `clock_confirmation_status`; con escritura `clock_alarm_create`, `clock_alarm_update`, `clock_alarm_enable`,
+  `clock_alarm_delete`, `clock_alarm_skip_next`, `clock_alarm_dismiss`, `clock_timer_start`, `clock_timer_pause`,
+  `clock_timer_cancel`, `clock_city_add`, `clock_city_remove`, `clock_city_move`. **Eliminar, apagar, saltar y
+  descartar alarmas solo piden**: nada cambia hasta que confirmas en el teléfono.
+- **Órdenes de Android:** poner alarma y temporizador, ver alarmas y temporizadores; descartar y posponer abren Reloj
+  (nunca en silencio).
+- **Resumen para Inicio:** próxima alarma, temporizador y cronómetro.
+- Sin anuncios, estadísticas, cuentas ni permiso de internet. Licencia Apache 2.0 ([`LICENSE`](LICENSE)).
 
-APK: [`android/Reloj-0.8.0.apk`](android/Reloj-0.8.0.apk) (`com.zirakusa.reloj`, firmado como Stone y Gateway Hub).
+APK: [`android/Reloj-1.0.0.apk`](android/Reloj-1.0.0.apk) (`com.zirakusa.reloj`, versión 1.0.0, código 11; firmado con
+la clave de depuración del entorno, distinta de la de 0.8.1).
 Para «Añadir nuevo» con Filem hace falta Filem 0.3.0 o posterior.
 
 ## Compilar y probar
