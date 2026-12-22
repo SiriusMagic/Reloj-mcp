@@ -117,6 +117,21 @@ class FeaturesTest {
         assertEquals(DayOfWeek.MONDAY, s.weekStart); assertEquals(5, s.ringMinutes); assertEquals(ButtonAction.STOP, s.volumeKeys); assertEquals("LIGHT", s.theme)
     }
 
+    /** A custom sound that cannot be opened (before the first unlock) rings with the phone's default alarm tone. */
+    @Test fun customSoundFallsBackToDefaultTone() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val custom = com.zirakusa.reloj.data.Sound(com.zirakusa.reloj.data.SoundKind.CUSTOM, "file:///data/user/0/x/files/sounds/mia.mp3", "mia")
+        val uri = Sounds.uri(app, custom)!!
+        val default = Sounds.defaultUri(app)
+        val tried = mutableListOf<android.net.Uri>()
+        val opened = Player.firstOpen(uri, default) { u -> tried += u; if (u == default) "default" else null }
+        assertEquals("default", opened); assertEquals(listOf(uri, default), tried)
+        assertEquals("own", Player.firstOpen(uri, default) { u -> if (u == uri) "own" else null })
+        // Neither opens: nothing to play.
+        assertNull(Player.firstOpen(uri, default) { null })
+        assertEquals(android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI.scheme, default.scheme)
+    }
+
     @Test fun upcomingNoticeWindow() {
         val next = now.plusMinutes(45)
         assertTrue(Upcoming.shows(next, now, 60)); assertFalse(Upcoming.shows(next, now, 30)); assertFalse(Upcoming.shows(next, now, 0))

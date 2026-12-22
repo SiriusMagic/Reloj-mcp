@@ -71,8 +71,9 @@
 - **Órdenes de otras apps, según el contrato de Android:** «poner alarma» sin «sin mostrar» abre el editor ya
   rellenado y solo guarda si tocas Guardar; con «sin mostrar» crea la alarma nueva, pero una igual que ya existe se deja
   como está (no se enciende ni se cambia). «Poner temporizador» nunca reemplaza uno en marcha: lo dice y abre
-  Temporizador. «Descartar alarma» y «posponer alarma» nunca actúan en silencio: abren la alarma que suena o dejan una
-  petición que confirmas en Reloj.
+  Temporizador. «Descartar alarma» y «posponer alarma» nunca actúan en silencio. Con una alarma sonando, las
+  dos abren su pantalla. Sin ninguna sonando, «descartar» deja una petición que confirmas en Reloj (terminar una
+  posposición, o saltar la próxima si es dentro de 24 h) y «posponer» solo abre Reloj, sin cambiar nada.
 - *Sin intención en Arka:* widgets, salvapantallas y atajos son del escritorio.
 
 **Listas y navegación**

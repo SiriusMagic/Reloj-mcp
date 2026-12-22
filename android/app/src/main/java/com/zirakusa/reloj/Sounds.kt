@@ -83,11 +83,19 @@ class Player(private val context: Context, private val inCall: () -> Boolean = {
     fun play(sound: Sound, rising: Boolean = false, loop: Boolean = true) {
         stop()
         val uri = Sounds.uri(context, sound) ?: return
-        player = open(uri) ?: open(Sounds.defaultUri(context)) ?: return
+        player = firstOpen(uri, Sounds.defaultUri(context), ::open) ?: return
         player?.isLooping = loop
         this.rising = rising
         rise(0)
         player?.start()
+    }
+
+    companion object {
+        /**
+         * The sound's own file, or the phone's default alarm tone when it cannot be opened: a custom sound lives in the
+         * normal storage, which cannot be read before the first unlock after a restart.
+         */
+        fun <T> firstOpen(uri: Uri, default: Uri, open: (Uri) -> T?): T? = open(uri) ?: open(default)
     }
 
     private fun open(uri: Uri): MediaPlayer? = runCatching {
