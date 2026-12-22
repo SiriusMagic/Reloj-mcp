@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press on the app icon: new alarm (opens the editor, never saves by itself), stopwatch, new timer. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new_alarm" android:enabled="true" android:icon="@drawable/ic_shortcut_alarm"
+        android:shortcutShortLabel="@string/shortcut_alarm" android:shortcutLongLabel="@string/shortcut_alarm">
+        <intent android:action="com.zirakusa.reloj.action.NEW_ALARM" android:targetPackage="com.zirakusa.reloj"
+            android:targetClass="com.zirakusa.reloj.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="stopwatch" android:enabled="true" android:icon="@drawable/ic_shortcut_stopwatch"
+        android:shortcutShortLabel="@string/shortcut_stopwatch" android:shortcutLongLabel="@string/shortcut_stopwatch_long">
+        <intent android:action="com.zirakusa.reloj.action.STOPWATCH" android:targetPackage="com.zirakusa.reloj"
+            android:targetClass="com.zirakusa.reloj.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="new_timer" android:enabled="true" android:icon="@drawable/ic_shortcut_timer"
+        android:shortcutShortLabel="@string/shortcut_timer" android:shortcutLongLabel="@string/shortcut_timer">
+        <intent android:action="com.zirakusa.reloj.action.NEW_TIMER" android:targetPackage="com.zirakusa.reloj"
+            android:targetClass="com.zirakusa.reloj.MainActivity" />
+    </shortcut>
+</shortcuts>

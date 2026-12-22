@@ -1,0 +1,5 @@
+<!-- Background of Reloj's widgets: a dark rounded card. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#E6141416" />
+    <corners android:radius="24dp" />
+</shape>

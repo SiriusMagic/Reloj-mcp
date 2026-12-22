@@ -1,0 +1,7 @@
+<!-- Preview of Reloj's widgets in the widget picker (drawn for Reloj). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="180dp" android:height="90dp"
+    android:viewportWidth="180" android:viewportHeight="90">
+    <path android:fillColor="#FF141416" android:pathData="M16,0h148a16,16 0,0 1,16 16v58a16,16 0,0 1,-16 16H16A16,16 0,0 1,0 74V16A16,16 0,0 1,16 0z" />
+    <path android:fillColor="#FFF2F2F2" android:pathData="M30,25h10v40h-10zM50,25h25v8h-17v8h17v24h-25v-8h17v-8h-17zM85,35h8v8h-8zM85,52h8v8h-8zM103,25h25v40h-25v-8h17v-8h-17v-8h17v-8h-17z" />
+    <path android:fillColor="#FFFF9A1F" android:pathData="M140,30a12,12 0,1 1,0 24a12,12 0,1 1,0 -24zM139,35h2v7l4,4 -1.4,1.4 -4.6,-4.6z" />
+</vector>

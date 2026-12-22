@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Temporizador y cronómetro» widget: both counters, kept going by Android's chronometer. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg"
+    android:baselineAligned="false" android:gravity="center" android:orientation="horizontal" android:padding="12dp">
+    <LinearLayout android:id="@+id/timer_box" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:gravity="center" android:orientation="vertical">
+        <TextView android:id="@+id/timer_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/tab_timer" android:textColor="#FF8E8E92" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+        <Chronometer android:id="@+id/timer_count" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FFF2F2F2" android:textSize="28sp" />
+        <TextView android:id="@+id/timer_idle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/widget_idle" android:textColor="#FFFF9A1F" android:textSize="13sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/watch_box" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:gravity="center" android:orientation="vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/tab_stopwatch" android:textColor="#FF8E8E92" android:textSize="13sp" />
+        <Chronometer android:id="@+id/watch_count" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FFF2F2F2" android:textSize="28sp" />
+        <TextView android:id="@+id/watch_idle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/widget_idle" android:textColor="#FFFF9A1F" android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>

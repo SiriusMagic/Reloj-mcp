@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Próxima alarma» widget. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg"
+    android:gravity="center" android:orientation="vertical" android:padding="12dp">
+    <ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/ic_stat_alarm"
+        android:tint="#FFFF9A1F" android:contentDescription="@string/alarm" />
+    <TextView android:id="@+id/alarm_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="#FFF2F2F2" android:textSize="34sp" android:fontFamily="sans-serif-light" android:text="@string/widget_no_alarm" />
+    <TextView android:id="@+id/alarm_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="#FF8E8E92" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>

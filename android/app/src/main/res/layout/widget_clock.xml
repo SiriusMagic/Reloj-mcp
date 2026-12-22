@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Reloj» widget: the time, the date and the next alarm. TextClock keeps itself up to date. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg"
+    android:gravity="center" android:orientation="vertical" android:padding="12dp">
+    <TextClock android:id="@+id/clock_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:format12Hour="h:mm" android:format24Hour="HH:mm" android:textColor="#FFF2F2F2" android:textSize="52sp"
+        android:fontFamily="sans-serif-light" android:includeFontPadding="false" />
+    <TextClock android:id="@+id/clock_date" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:format12Hour="EEE, d MMM" android:format24Hour="EEE, d MMM" android:textColor="#FF8E8E92" android:textSize="15sp" />
+    <TextView android:id="@+id/clock_alarm" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:drawablePadding="6dp" android:textColor="#FFFF9A1F" android:textSize="14sp"
+        android:text="@string/summary_empty" />
+</LinearLayout>

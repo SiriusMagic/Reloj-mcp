@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Reloj mundial» widget: three cities (tap to change them). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg"
+    android:baselineAligned="false" android:gravity="center" android:orientation="horizontal" android:padding="12dp">
+    <LinearLayout android:id="@+id/world_row0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:gravity="center" android:orientation="vertical">
+        <TextView android:id="@+id/world_city0" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FFF2F2F2" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" />
+        <TextClock android:id="@+id/world_time0" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:format12Hour="h:mm" android:format24Hour="HH:mm" android:textColor="#FFF2F2F2" android:textSize="30sp"
+            android:fontFamily="sans-serif-light" />
+        <TextView android:id="@+id/world_diff0" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FFFF9A1F" android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/world_row1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:gravity="center" android:orientation="vertical">
+        <TextView android:id="@+id/world_city1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FFF2F2F2" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" />
+        <TextClock android:id="@+id/world_time1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:format12Hour="h:mm" android:format24Hour="HH:mm" android:textColor="#FFF2F2F2" android:textSize="30sp"
+            android:fontFamily="sans-serif-light" />
+        <TextView android:id="@+id/world_diff1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FFFF9A1F" android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/world_row2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:gravity="center" android:orientation="vertical">
+        <TextView android:id="@+id/world_city2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FFF2F2F2" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" />
+        <TextClock android:id="@+id/world_time2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:format12Hour="h:mm" android:format24Hour="HH:mm" android:textColor="#FFF2F2F2" android:textSize="30sp"
+            android:fontFamily="sans-serif-light" />
+        <TextView android:id="@+id/world_diff2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FFFF9A1F" android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

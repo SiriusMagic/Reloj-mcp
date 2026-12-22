@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/widget_timer" android:previewImage="@drawable/widget_preview"
+    android:minWidth="228dp" android:minHeight="50dp"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0" android:widgetCategory="home_screen|keyguard"
+    android:description="@string/widget_timer_description" />
