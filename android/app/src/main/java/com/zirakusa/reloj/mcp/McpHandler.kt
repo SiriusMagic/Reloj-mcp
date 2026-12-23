@@ -46,8 +46,9 @@ class McpHandler(private val tokens: () -> List<Token>, private val data: ClockD
                 .put("instructions", "The phone's alarm clock (Reloj). clock_alarms lists the alarms, clock_next_alarm says which rings next, " +
                     "clock_world_time and clock_cities give times in cities, clock_timer_status and clock_stopwatch_laps read the timer and " +
                     "stopwatch, clock_prayer_times the prayer times when that module is on. With a read-and-write token the AI can also " +
-                    "create and edit alarms, start, pause or cancel the timer and arrange the cities. Deleting, switching off, skipping " +
-                    "or dismissing an alarm only asks: the person confirms on the phone (clock_confirmation_status). Times are 24 h " +
+                    "create alarms, start, pause or cancel the timer and arrange the cities. Deleting, switching off, skipping, dismissing " +
+                    "or moving an alarm that is on, and removing a city, only ask (needs_confirmation): the person confirms inside Reloj, so never " +
+                    "say it is done (clock_confirmation_status). Times are 24 h " +
                     "local to the phone. Errors carry a code (structuredContent.error.code).")
                 .put("_meta", JSONObject().put(TOKEN_META, JSONObject().put("name", token.name).put("kind", "redirect").put("mode", token.access.key)))
             "ping" -> JSONObject()

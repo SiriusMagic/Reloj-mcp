@@ -1,7 +1,8 @@
 # Hoja de ruta
 
 ## Pendiente (se puede hacer en una app normal)
-- Probar 1.0.0 en teléfonos reales (sobre todo arranque directo, botón de encendido y llamadas).
+- **Probar en un teléfono real** lo de 1.0.1: las peticiones de Arka, los botones de los avisos que ahora preguntan y el permiso de
+  1, 7 o 30 días. Y lo de 1.0.0 (sobre todo arranque directo, botón de encendido y llamadas).
 - Varios temporizadores a la vez.
 - Exportar e importar alarmas y ajustes a un archivo (en vez de la copia en la nube del sistema).
 - Lista de feriados editable (feriados trasladados por decreto, otros países); hoy solo Ecuador, calculado en el teléfono.

@@ -10,13 +10,23 @@ Carpeta = package (`android/app/src/main/java/com/zirakusa/reloj/`):
 | `ui/theme/` | `Theme`: `ThemeMode` (Sistema, Claro, Oscuro azul marino, Negro puro de fábrica), `Accent` (naranja de fábrica…) y `ClockColors`. |
 | `mcp/` | Herramientas para Arka por IPC firmado (`HubLinkProvider` sobre `familia` › hub, `FAMILIA.md` §3; `McpMode` las responde): `Tokens` (`Access` y `Token`: el token `rel_…` se genera en memoria en cada arranque y nunca se guarda), `ClockTools` (20 herramientas `clock_*`, ver README; borrar, apagar, saltar y descartar crean una petición en `AskStore`; a través de `ClockData`), `McpHandler`, `McpMode` (`LiveData` guarda, reprograma y avisa a la pantalla) y `HubLinkProvider` (módulo `clock_`). |
 | `AlarmScheduler.kt` | `AlarmScheduler.sync` (cada alarma y oración como `setAlarmClock`, el temporizador como alarma exacta, despertar inexacto para el aviso previo; refresca avisos y widgets) y `AlarmReceiver` (suena; al arrancar, también antes de desbloquear, `boot` hace sonar lo atrasado ≤10 min o lo avisa como perdido). |
-| `Notices.kt` / `ControlReceiver.kt` | Notificaciones de próxima alarma, pospuesta, perdida, temporizador, cronómetro y confirmaciones; sus botones van a `ControlReceiver` (no exportado). |
+| `Notices.kt` / `ControlReceiver.kt` | Notificaciones de próxima alarma, pospuesta, perdida, temporizador, cronómetro y confirmaciones (sin botones ni datos: abren Reloj). A `ControlReceiver` (no exportado) solo van pausar, seguir, +1 min y vuelta; «Saltar la próxima» y «Descartar» abren Reloj y preguntan. |
 | `Widgets.kt` / `ClockDream.kt` | Widgets (reloj, dos zonas, 3 ciudades, alarma, temporizador) y salvapantallas. |
-| `RingService.kt` / `Ringing.kt` | Servicio en primer plano que suena (volumen creciente), vibra y muestra la notificación de pantalla completa con Posponer y Detener; se pospone solo tras «Silenciar tras». `Ringing` guarda lo que suena y qué hacen Posponer y Detener. |
+| `RingService.kt` / `Ringing.kt` | Servicio en primer plano que suena (volumen creciente), vibra y muestra la notificación de pantalla completa, cuyo botón solo abre `RingActivity` (allí están Posponer y Detener); se pospone solo tras «Silenciar tras». `Ringing` guarda lo que suena y qué hacen Posponer y Detener. |
 | `RingActivity.kt` | La alarma sonando sobre la pantalla de bloqueo; botones físicos según Ajustes. |
 | `Sounds.kt` | Tonos de alarma del teléfono, sonidos propios (copiados a `files/sounds`, máx. 50 MB) y `Player`. |
 | `Summary.kt` | `SummaryLines` (pura, con prueba) y `SummaryProvider`: el resumen de familia para Inicio, solo para apps con la misma firma. |
 | `MainActivity.kt` | Crea el estado, reprograma, «Añadir nuevo» (Filem primero, si no las apps de archivos), permisos (notificaciones, pantalla completa, alarmas exactas), atajos, widget de ciudades, órdenes de descartar/posponer (nunca en silencio), copiar, volumen de alarma e «Ir al Hub». |
+
+## Quién hace cada cosa (1.0.1)
+- **Lo que pide la IA:** `ClockTools` → `AskStore` (`data/Confirmations.kt`: copia entera de las alarmas y de cómo quedarían, 3 a la vez y
+  5 cada diez minutos por quien pide, 10 minutos) → `Notices` (notificación sin botones ni datos) → `ui/AskDesk.kt` y
+  `ui/screens/AskScreen.kt`: la persona lee y confirma eso, una vez, o nada (`CHANGED` si la alarma ya no es la misma).
+- **`MainActivity` es exportada:** las órdenes `AlarmClock` solo valen si entraron por el alias `.SetAlarm` (permiso `SET_ALARM`), una
+  vez; lo demás que llega en un `Intent` solo abre pestañas o preguntas (`DoorsTest`).
+- **Botones de notificación:** cualquier app con acceso a notificaciones puede pulsarlos, así que ninguno calla una alarma.
+- **Lo que sale:** nombres de alarmas y temporizadores y el lugar de Oraciones pasan por `data/Secrets.kt` (la misma copia que SMS,
+  Teléfono y Filem), a Arka y a Inicio.
 
 Reglas:
 - Texto visible en `res/values/strings.xml` (español) y `values-en` (los nombres de ciudades son datos, en español; el

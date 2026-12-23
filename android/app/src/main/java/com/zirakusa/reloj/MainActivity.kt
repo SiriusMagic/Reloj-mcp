@@ -24,14 +24,20 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import com.zirakusa.reloj.data.AskKind
+import com.zirakusa.reloj.data.AskState
+import com.zirakusa.reloj.data.AskStore
+import com.zirakusa.reloj.data.Schedule
 import com.zirakusa.reloj.data.Sound
 import com.zirakusa.reloj.data.SoundAdd
 import com.zirakusa.reloj.data.SharedValues
+import com.zirakusa.reloj.data.Upcoming
 import com.zirakusa.reloj.data.Vibration
 import com.zirakusa.reloj.mcp.McpMode
 import com.zirakusa.reloj.ui.AppActions
@@ -45,10 +51,13 @@ import com.zirakusa.reloj.ui.Tab
 import com.zirakusa.reloj.ui.theme.ClockColors
 import com.zirakusa.reloj.ui.theme.ClockTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.content.Context
 import com.zirakusa.familia.Languages
+import com.zirakusa.familia.hub.HubAsk
+import com.zirakusa.familia.hub.HubIpc
 
 /** Creates the state, keeps Android's schedule in step, and does what the screens ask (sounds, permissions, copy). */
 class MainActivity : ComponentActivity() {
@@ -80,10 +89,18 @@ class MainActivity : ComponentActivity() {
         state = ClockState(SharedValues(this), onChanged = { AlarmScheduler.sync(this); checkIssues() })
         McpMode.onChanged = { state.reload() }
         McpMode.load(this)
+        HubIpc.load(this)
+        state.asks.onEnd = { end ->
+            when (end) { AskState.CONFIRMED -> R.string.ask_done; AskState.CHANGED -> R.string.ask_changed; AskState.EXPIRED -> R.string.ask_gone; else -> null }
+                ?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+        }
+        // Arka's questions need notifications: asked when the person switches the connection on.
+        lifecycleScope.launch { snapshotFlow { HubIpc.enabled }.drop(1).collect { if (it) askNotifications() } }
         AlarmScheduler.sync(this)
         val actions = AppActions(sounds = sounds, addSound = ::addSound, feel = ::feel, tick = { tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 40) },
-            alarmSaved = ::askNotifications, fix = ::fix, copy = ::copy, openArka = ::openArka, volume = volume)
-        if (savedInstanceState == null && order(intent)) return
+            alarmSaved = ::askNotifications, fix = ::fix, copy = ::copy, volume = volume)
+        // The order that opened Reloj, once: not when Android brings the screen back, nor from the recent apps.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 && order(intent)) return
         setContent {
             ClockTheme(state.themeMode, state.accent) {
                 val light = ClockColors.isLight
@@ -103,9 +120,16 @@ class MainActivity : ComponentActivity() {
      * Android's standard orders (FAMILIA.md §10): «poner alarma», «poner temporizador», «ver alarmas», «ver temporizadores».
      * «Poner alarma» without «sin mostrar» (EXTRA_SKIP_UI) opens the editor filled in; with it, it saves a new alarm (one
      * already there stays as it is), says so and closes. True when Reloj closed itself.
+     *
+     * This screen is exported: any app can send it anything. So only what came through [DOOR], the alias that asks for
+     * Android's SET_ALARM permission, may save an alarm, start a timer or leave a request; the same order sent straight here
+     * just opens the editor or the tab. Nothing that arrives here ever deletes, switches off, answers or stops: at most it asks.
      */
     private fun order(intent: Intent?): Boolean {
-        val skip = intent?.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, false) == true
+        intent?.getStringExtra(ASK)?.let { intent.removeExtra(ASK); state.asks.review(it); return false }
+        if (HubAsk.opens(intent)) { intent?.removeExtra(HubAsk.OPEN); state.openHub = true; state.page = Page.SETTINGS; return false }
+        val door = intent?.component?.className == DOOR
+        val skip = door && intent?.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, false) == true
         val message: Int; val arg: String
         when (intent?.action) {
             AlarmClock.ACTION_SET_ALARM -> {
@@ -119,7 +143,7 @@ class MainActivity : ComponentActivity() {
                 arg = "%02d:%02d".format(hour, minute)
             }
             AlarmClock.ACTION_SET_TIMER -> {
-                if (!intent.hasExtra(AlarmClock.EXTRA_LENGTH)) { state.tab = Tab.TIMER; return false }
+                if (!door || !intent.hasExtra(AlarmClock.EXTRA_LENGTH)) { state.page = Page.MAIN; state.tab = Tab.TIMER; return false }
                 val s = intent.getIntExtra(AlarmClock.EXTRA_LENGTH, 0)
                 when (state.timerFromOrder(s, intent.getStringExtra(AlarmClock.EXTRA_MESSAGE))) {
                     com.zirakusa.reloj.ui.TimerOrder.BAD -> return false
@@ -133,7 +157,12 @@ class MainActivity : ComponentActivity() {
             AlarmClock.ACTION_SHOW_TIMERS -> { state.tab = Tab.TIMER; state.page = Page.MAIN; return false }
             // Another app or an assistant asks to stop or snooze: never silently. A ringing alarm opens its screen; snoozed or
             // upcoming ones become a request to confirm here.
-            AlarmClock.ACTION_DISMISS_ALARM, AlarmClock.ACTION_SNOOZE_ALARM -> { stopOrder(intent.action == AlarmClock.ACTION_SNOOZE_ALARM); return false }
+            AlarmClock.ACTION_DISMISS_ALARM, AlarmClock.ACTION_SNOOZE_ALARM -> { stopOrder(door && intent.action == AlarmClock.ACTION_DISMISS_ALARM); return false }
+            // «Saltar la próxima» or «Descartar» of our own notification: only the question (any app could send it).
+            ACTION_QUIET -> {
+                AskKind.from(intent.getStringExtra(EXTRA_KIND))?.let { state.asks.own(it, intent.getLongExtra(EXTRA_ALARM, -1), intent.getLongExtra(EXTRA_AT, 0)) }
+                return false
+            }
             ACTION_NEW_ALARM -> { state.newAlarm(); return false }
             ACTION_NEW_TIMER -> { state.page = Page.MAIN; state.tab = Tab.TIMER; return false }
             // Only opens «Cronómetro»: the person starts it (no other app can start or pause it).
@@ -157,6 +186,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         state.h24 = DateFormat.is24HourFormat(this)
+        HubIpc.refresh()
         state.reload()
         checkIssues()
     }
@@ -177,22 +207,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** «Detener alarma» / «Posponer alarma» from outside: see [order]. */
-    private fun stopOrder(snooze: Boolean) {
+    /** «Detener alarma» / «Posponer alarma» from outside: see [order]. [mayAsk]: to stop, through the door. */
+    private fun stopOrder(mayAsk: Boolean) {
         state.page = Page.MAIN; state.tab = Tab.ALARMS
-        val ringing = Ringing.current
-        if (ringing != null) { startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
-        if (snooze) return
-        val values = SharedValues(this)
-        val asks = com.zirakusa.reloj.data.AskStore(values)
-        val now = java.time.ZonedDateTime.now()
-        val snoozed = state.alarms.filter { it.enabled && it.snoozedUntil > System.currentTimeMillis() }
+        if (Ringing.current != null) { startActivity(Intent(this, RingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
+        if (!mayAsk) return
+        val asks = AskStore(SharedValues(this))
+        val now = java.time.ZonedDateTime.now(); val ms = now.toInstant().toEpochMilli()
+        val snoozed = state.alarms.filter { it.enabled && it.snoozedUntil > ms }
         val other = getString(R.string.other_app)
-        if (snoozed.isNotEmpty()) asks.add(com.zirakusa.reloj.data.AskKind.DISMISS, snoozed.map { it.id }, System.currentTimeMillis(), other)
-        else com.zirakusa.reloj.data.Schedule.soonest(state.alarms, now, state.holiday)?.takeIf { com.zirakusa.reloj.data.Upcoming.orderMaySkip(it.second, now) }?.let {
-            asks.add(com.zirakusa.reloj.data.AskKind.SKIP, listOf(it.first.id), System.currentTimeMillis(), other)
+        val ask = if (snoozed.isNotEmpty()) asks.add(AskKind.DISMISS, snoozed.map { it.id }, ms, other)
+        else Schedule.soonest(state.alarms, now, state.holiday)?.takeIf { Upcoming.orderMaySkip(it.second, now) }?.let { (a, _) ->
+            asks.add(AskKind.SKIP, listOf(a.id), ms, other, to = Schedule.skipNext(a, now, state.holiday))
         }
         AlarmScheduler.sync(this); state.reload()
+        if (ask != null) state.asks.review(ask.id)
     }
 
     private fun copy(text: String) {
@@ -278,14 +307,17 @@ class MainActivity : ComponentActivity() {
         try { startActivity(intent) } catch (_: ActivityNotFoundException) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)) }
     }
 
-    /** «Modo MCP» in Ajustes: it is turned on, allowed on the phone and given tokens in Arka, so this opens Arka. */
-    private fun openArka() {
-        val open = packageManager.getLaunchIntentForPackage("com.zirakusa.gatewayhub")
-        if (open != null) startActivity(open) else Toast.makeText(this, R.string.mcp_no_arka, Toast.LENGTH_LONG).show()
-    }
-
     companion object {
         private const val FILEM = "com.zirakusa.filem"
+        /** The alias of the manifest that asks for Android's SET_ALARM permission. */
+        const val DOOR = "com.zirakusa.reloj.SetAlarm"
+        /** What Arka or another app asked, to read and decide ([AskStore]). */
+        const val ASK = "ask"
+        /** «Saltar la próxima» or «Descartar» of our notification: the kind, the alarm and the ring it was about. */
+        const val ACTION_QUIET = "com.zirakusa.reloj.action.QUIET"
+        const val EXTRA_KIND = "kind"
+        const val EXTRA_ALARM = "alarm"
+        const val EXTRA_AT = "at"
         const val ACTION_TAB = "com.zirakusa.reloj.action.TAB"
         const val EXTRA_TAB = "tab"
         const val TAB_ALARMS = "alarms"

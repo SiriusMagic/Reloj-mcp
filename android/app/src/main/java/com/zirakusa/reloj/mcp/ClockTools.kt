@@ -4,6 +4,7 @@ import com.zirakusa.reloj.data.Alarm
 import com.zirakusa.reloj.data.AlarmStore
 import com.zirakusa.reloj.data.Ask
 import com.zirakusa.reloj.data.AskKind
+import com.zirakusa.reloj.data.AskState
 import com.zirakusa.reloj.data.AskStore
 import com.zirakusa.reloj.data.Cities
 import com.zirakusa.reloj.data.CountDown
@@ -14,6 +15,7 @@ import com.zirakusa.reloj.data.Lists
 import com.zirakusa.reloj.data.Prayer
 import com.zirakusa.reloj.data.PrayerTimes
 import com.zirakusa.reloj.data.Schedule
+import com.zirakusa.reloj.data.Secrets
 import com.zirakusa.reloj.data.Settings
 import com.zirakusa.reloj.data.Upcoming
 import org.json.JSONArray
@@ -37,7 +39,9 @@ open class ClockData(val values: KeyValues, private val clock: () -> ZonedDateTi
     fun holiday(): (LocalDate) -> Boolean = if (settings.skipHolidays) Holidays::isEcuador else { _ -> false }
     /** Something saved changed: reschedule, redraw notices and widgets, reload the screen. */
     open fun changed() {}
-    /** A request waits for «Confirmar» on the phone (notification and dialog). */
+    /** Whether a request can reach the person (Reloj may show notifications). */
+    open fun canAsk() = true
+    /** A request waits for «Confirmar» inside Reloj (its notification opens it). */
     open fun asked(ask: Ask) = changed()
 }
 
@@ -46,8 +50,8 @@ class ToolFailure(val code: String, message: String) : Exception(message)
 
 /**
  * Reloj's MCP tools. Reading needs any token; changing needs a read-and-write one. The AI never deletes, switches off,
- * skips or dismisses an alarm by itself: those calls only ask, and the person confirms or rejects on the phone
- * (`clock_confirmation_status` says how it ended). Arguments are checked one by one; nothing is ever run as code.
+ * skips or dismisses an alarm by itself, nor moves one that is on: those calls only ask, and the person confirms or rejects
+ * inside Reloj (`clock_confirmation_status` says how it ended). Names the person wrote leave through [Secrets]. Arguments are checked one by one; nothing is ever run as code.
  */
 object ClockTools {
     class Tool(val name: String, val description: String, val write: Boolean, val schema: JSONObject, val destructive: Boolean = false)
@@ -62,7 +66,7 @@ object ClockTools {
     private val days = "days" to JSONObject().put("type", "array").put("items", JSONObject().put("type", "string").put("enum", JSONArray(DAYS)))
         .put("description", "Days it repeats on.")
     private val city = "city" to prop("string", "City name (e.g. «Madrid», «Tokio») or IANA zone id (e.g. «Europe/Madrid»).")
-    private const val ASKS = " It only asks: the person confirms or rejects on the phone; check with clock_confirmation_status."
+    private const val ASKS = " It only asks: nothing changes until the person confirms inside Reloj, so say it is waiting, never that it is done; check with clock_confirmation_status."
 
     val tools = listOf(
         Tool("clock_alarms", "The phone's alarms: id, time (24 h, phone's local time), enabled, repeat days, date, label, snooze, " +
@@ -75,18 +79,19 @@ object ClockTools {
         Tool("clock_cities", "The cities of «Reloj mundial» in their order, with the time there and the difference with the phone.", false, schema(emptyList())),
         Tool("clock_prayer_times", "Prayer times (Oraciones) for the place set on the phone, computed on the phone, and the next prayer. " +
             "NOT_FOUND when Oraciones is off or has no place.", false, schema(emptyList(), "date" to prop("string", "YYYY-MM-DD (default today)."))),
-        Tool("clock_confirmation_status", "How a request that waits for the person ended: waiting, confirmed, rejected or expired (10 minutes).", false,
+        Tool("clock_confirmation_status", "How a request that waits for the person ended: waiting, confirmed, rejected, changed (the alarm was no longer the same, nothing was done) or expired (10 minutes).", false,
             schema(listOf("request_id"), "request_id" to prop("string", "The request_id a tool returned."))),
         Tool("clock_alarm_create", "Creates an alarm that is on. Without days and date it rings once at the next «time».", true,
             schema(listOf("time"), "time" to prop("string", "HH:MM, 24 h, the phone's local time."), days,
                 "date" to prop("string", "YYYY-MM-DD: rings once on that day (not with days)."),
                 "label" to prop("string", "A name, up to ${Alarm.LABEL_MAX} characters."))),
-        Tool("clock_alarm_update", "Changes an alarm's time, days, date, label or snooze (only the arguments given). It cannot switch it off.", true,
+        Tool("clock_alarm_update", "Changes an alarm's time, days, date, label or snooze (only the arguments given). It cannot switch it off. " +
+            "For an alarm that is on, another time, days or date only asks: nothing changes until the person confirms inside Reloj (needs_confirmation).", true,
             schema(listOf("id"), id, "time" to prop("string", "HH:MM, 24 h."), days, "date" to prop("string", "YYYY-MM-DD, or \"\" to remove the date."),
                 "label" to prop("string", "A name, up to ${Alarm.LABEL_MAX} characters."),
                 "snooze_minutes" to prop("integer", "One of ${Alarm.SNOOZE_MINUTES.joinToString()}."),
                 "snooze_times" to prop("integer", "0 (no snooze) or one of ${Alarm.SNOOZE_TIMES.joinToString()}."))),
-        Tool("clock_alarm_enable", "Switches an alarm on. Switching it off (enabled false) only asks: the person confirms on the phone.", true,
+        Tool("clock_alarm_enable", "Switches an alarm on. Switching it off (enabled false) only asks: the person confirms inside Reloj.", true,
             schema(listOf("id", "enabled"), id, "enabled" to prop("boolean", "true = on."))),
         Tool("clock_alarm_delete", "Asks to delete one alarm (id) or several (ids).$ASKS", true,
             schema(emptyList(), id, "ids" to JSONObject().put("type", "array").put("items", JSONObject().put("type", "integer")).put("description", "Several alarm ids.")),
@@ -128,7 +133,13 @@ object ClockTools {
             "clock_confirmation_status" -> data.asks.get(text(args, "request_id"), ms)?.let(::askJson)
                 ?: throw ToolFailure("NOT_FOUND", "No request «${args.opt("request_id")}».")
             "clock_alarm_create" -> JSONObject().put("alarm", describe(data.save(create(args, now)), now, data))
-            "clock_alarm_update" -> JSONObject().put("alarm", describe(data.save(update(find(args, data), args, now)), now, data))
+            "clock_alarm_update" -> {
+                val old = find(args, data)
+                val new = update(old, args, now)
+                // An alarm that is on and moves wouldn't ring when the person expects it: the same as switching it off.
+                if (old.enabled && (old.hour != new.hour || old.minute != new.minute || old.days != new.days || old.date != new.date)) ask(data, AskKind.UPDATE, listOf(old.id), ms, to = new)
+                else JSONObject().put("alarm", describe(data.save(new), now, data))
+            }
             "clock_alarm_enable" -> {
                 val enabled = args.opt("enabled") as? Boolean ?: throw ToolFailure("BAD_ARGUMENT", "enabled must be true or false.")
                 val alarm = find(args, data)
@@ -141,7 +152,7 @@ object ClockTools {
                 val alarm = find(args, data)
                 val at = Schedule.next(alarm, now, data.holiday()) ?: throw ToolFailure("NOT_RINGING", "That alarm is off: there is no ring to skip.")
                 if (!Upcoming.orderMaySkip(at, now)) throw ToolFailure("TOO_FAR", "Only a ring within the next 24 hours can be skipped.")
-                ask(data, AskKind.SKIP, listOf(alarm.id), ms)
+                ask(data, AskKind.SKIP, listOf(alarm.id), ms, to = Schedule.skipNext(alarm, now, data.holiday()))
             }
             "clock_alarm_dismiss" -> {
                 val alarm = find(args, data)
@@ -180,10 +191,7 @@ object ClockTools {
             }
             "clock_city_remove" -> {
                 val c = listed(text(args, "city"), data)
-                val ask = data.asks.add(AskKind.REMOVE_CITY, emptyList(), ms, cities = listOf(c.id))
-                data.asked(ask)
-                askJson(ask).put("cities", JSONArray(listOf(c.name)))
-                    .put("message", "Waiting for the person to confirm on the phone (expires in ${AskStore.TTL_MS / 60_000} minutes).")
+                ask(data, AskKind.REMOVE_CITY, emptyList(), ms, cities = listOf(c.id)).put("cities", JSONArray(listOf(c.name)))
             }
             else -> { // clock_city_move
                 val c = listed(text(args, "city"), data)
@@ -216,15 +224,18 @@ object ClockTools {
         return list.distinct()
     }
 
-    /** The request is saved and shown on the phone; nothing changes until the person confirms. */
-    private fun ask(data: ClockData, kind: AskKind, ids: List<Long>, ms: Long): JSONObject {
-        val ask = data.asks.add(kind, ids, ms)
+    /** The request is saved whole and told on the phone; nothing changes until the person confirms inside Reloj. */
+    private fun ask(data: ClockData, kind: AskKind, ids: List<Long>, ms: Long, cities: List<String> = emptyList(), to: Alarm? = null): JSONObject {
+        if (!data.canAsk()) throw ToolFailure("NOTIFICATIONS_OFF", "Reloj cannot show notifications, so it cannot ask the person: they can do it in Reloj, or allow its notifications.")
+        val ask = data.asks.add(kind, ids, ms, cities = cities, to = to) ?: throw ToolFailure("TOO_MANY",
+            "Too many requests: ${AskStore.PENDING} may wait at once and ${AskStore.RECENT} be made every ten minutes. Ask the person to answer the ones on the phone.")
         data.asked(ask)
-        return askJson(ask).put("message", "Waiting for the person to confirm on the phone (expires in ${AskStore.TTL_MS / 60_000} minutes).")
+        return askJson(ask).put("message", "Not done yet: it waits for the person to open the notification and confirm inside Reloj (expires in ${AskStore.TTL_MS / 60_000} minutes).")
     }
 
     private fun askJson(a: Ask) = JSONObject().put("request_id", a.id).put("action", a.kind.key).put("alarms", JSONArray(a.alarmIds))
-        .put("status", if (a.state.key == "waiting") "pending_confirmation" else a.state.key)
+        .put("status", if (a.state == AskState.WAITING) "pending_confirmation" else a.state.key)
+        .apply { if (a.state == AskState.WAITING) put("needs_confirmation", true).put("done", false) }
 
     private fun time(args: JSONObject) = (args.opt("time") as? String)?.let { Regex("^([01]?\\d|2[0-3]):([0-5]\\d)$").matchEntire(it.trim()) }
         ?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() } ?: throw ToolFailure("BAD_ARGUMENT", "time must be HH:MM (24 h).")
@@ -273,7 +284,7 @@ object ClockTools {
     private fun describe(a: Alarm, now: ZonedDateTime, data: ClockData): JSONObject {
         val next = Schedule.next(a, now, data.holiday())
         val ms = now.toInstant().toEpochMilli()
-        return JSONObject().put("id", a.id).put("time", a.time).put("enabled", a.enabled).put("label", a.label)
+        return JSONObject().put("id", a.id).put("time", a.time).put("enabled", a.enabled).put("label", Secrets.mask(a.label))
             .put("days", JSONArray(a.days.sorted().map { DAYS[it.value - 1] })).put("date", a.date?.toString() ?: JSONObject.NULL)
             .put("snooze", if (a.snoozeTimes == 0) JSONObject.NULL else JSONObject().put("minutes", a.snoozeMinutes).put("times", a.snoozeTimes))
             .put("next_ring", next?.toOffsetDateTime()?.toString() ?: JSONObject.NULL)
@@ -293,7 +304,7 @@ object ClockTools {
     private fun timer(data: ClockData, ms: Long): JSONObject {
         val t = data.settings.timer
         val state = when { t.idle -> "idle"; t.running -> "running"; else -> "paused" }
-        return JSONObject().put("state", state).put("label", data.settings.timerName).put("total_seconds", t.total / 1000)
+        return JSONObject().put("state", state).put("label", Secrets.mask(data.settings.timerName)).put("total_seconds", t.total / 1000)
             .put("left_seconds", (t.left(ms) + 999) / 1000).put("left_text", Format.countdown(t.left(ms)))
             .put("ends_at", if (t.running) java.time.Instant.ofEpochMilli(t.endsAt).atZone(data.now().zone).toOffsetDateTime().toString() else JSONObject.NULL)
     }
@@ -316,7 +327,7 @@ object ClockTools {
         Prayer.entries.forEach { p -> out.put(p.key, times[p]?.let { "%02d:%02d".format(it.hour, it.minute) } ?: JSONObject.NULL) }
         val next = PrayerTimes.next(config, now)
         val (d, m, y) = PrayerTimes.hijri(date, config.hijriAdjust)
-        return JSONObject().put("place", config.place).put("date", date.toString()).put("method", config.method.key).put("asr", config.asr.key)
+        return JSONObject().put("place", Secrets.mask(config.place)).put("date", date.toString()).put("method", config.method.key).put("asr", config.asr.key)
             .put("times", out).put("next", next?.let { JSONObject().put("prayer", it.first.key).put("at", it.second.toOffsetDateTime().toString()) } ?: JSONObject.NULL)
             .put("hijri", "%d-%02d-%02d".format(y, m, d))
     }

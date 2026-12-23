@@ -19,7 +19,6 @@ import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.WbTwilight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,13 +35,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.zirakusa.reloj.Notices
 import com.zirakusa.reloj.R
 import com.zirakusa.reloj.data.Sound
 import com.zirakusa.reloj.data.SoundAdd
 import com.zirakusa.reloj.data.Vibration
 import com.zirakusa.reloj.ui.screens.AlarmEditor
 import com.zirakusa.reloj.ui.screens.AlarmsScreen
+import com.zirakusa.reloj.ui.screens.AskDialog
 import com.zirakusa.reloj.ui.screens.CityPicker
 import com.zirakusa.reloj.ui.screens.LocalWeekStart
 import com.zirakusa.reloj.ui.screens.MainControls
@@ -54,7 +53,6 @@ import com.zirakusa.reloj.ui.screens.StopwatchScreen
 import com.zirakusa.reloj.ui.screens.TimerEditor
 import com.zirakusa.reloj.ui.screens.TimerScreen
 import com.zirakusa.reloj.ui.screens.WorldScreen
-import com.zirakusa.reloj.ui.screens.timeParts
 import com.zirakusa.reloj.ui.theme.ClockColors
 import kotlinx.coroutines.delay
 
@@ -93,7 +91,6 @@ class AppActions(
     val fix: (Issue) -> Unit = {},
     /** «Copiar» (the laps of «Cronómetro»): puts the text on the clipboard. */
     val copy: (String) -> Unit = {},
-    val openArka: () -> Unit = {},
     val volume: AlarmVolume = object : AlarmVolume {},
 )
 
@@ -111,7 +108,8 @@ class AppActions(
             delay(if (state.tab == Tab.STOPWATCH && state.stopwatch.running) 31 else if (state.tab == Tab.WORLD || state.timer.running) 200 else 1000)
         }
     }
-    state.asks.firstOrNull()?.let { AskDialog(state, it) }
+    AskDialog(state)
+    HubTold()
     when (state.page) {
         Page.EDITOR -> return AlarmEditor(state, actions)
         Page.CITIES, Page.HOME_CITY, Page.WIDGET_CITIES -> return CityPicker(state)
@@ -174,14 +172,4 @@ private val tabIcons = mapOf(
         Text(text, Modifier.weight(1f), fontSize = 15.sp)
         TextButton(state::undoDelete) { Text(stringResource(R.string.undo), color = ClockColors.AccentText, fontWeight = FontWeight.Medium) }
     }
-}
-
-/** A request from the AI (or another app) that silences alarms: nothing happens until «Confirmar» here. */
-@Composable private fun AskDialog(state: ClockState, ask: com.zirakusa.reloj.data.Ask) {
-    val which = if (ask.kind == com.zirakusa.reloj.data.AskKind.REMOVE_CITY) ask.cities.mapNotNull(com.zirakusa.reloj.data.Cities::byId).map { it.name }
-    else state.alarms.filter { it.id in ask.alarmIds }.map { a -> timeParts(a.hour, a.minute, state.h24).let { (t, h) -> listOfNotNull(t, h, a.label.ifBlank { null }).joinToString(" ") } }
-    AlertDialog({}, title = { Text(stringResource(R.string.confirm_title)) },
-        text = { Text(stringResource(Notices.askText(ask.kind), ask.from, which.joinToString(", "))) },
-        confirmButton = { TextButton({ state.answer(ask, true) }) { Text(stringResource(R.string.confirm), color = ClockColors.Danger) } },
-        dismissButton = { TextButton({ state.answer(ask, false) }) { Text(stringResource(R.string.reject), color = ClockColors.Text) } })
 }

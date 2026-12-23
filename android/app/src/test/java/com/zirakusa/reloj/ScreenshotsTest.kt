@@ -221,16 +221,17 @@ class ScreenshotsTest {
     /** What Arka asks to delete waits for «Confirmar» here; «Rechazar» keeps the alarm. */
     @Test fun arkaAsksOnThePhone() {
         seed()
-        val ask = com.zirakusa.reloj.data.AskStore(values).add(com.zirakusa.reloj.data.AskKind.DELETE, listOf(4), now.toInstant().toEpochMilli())
-        state.reload(); show()
+        val ask = com.zirakusa.reloj.data.AskStore(values).add(com.zirakusa.reloj.data.AskKind.DELETE, listOf(4), now.toInstant().toEpochMilli())!!
+        state.reload(); show(); compose.onNodeWithText("Confirma en el teléfono").assertDoesNotExist()       // it never jumps under the finger
+        state.asks.review(ask.id); compose.waitForIdle()
         compose.onNodeWithText("Confirma en el teléfono").assertExists()
         compose.onNodeWithText("Arka pide eliminar: 1:30 p. m. Almuerzo").assertExists()
+        compose.onNodeWithText("1:30 p. m. · Todos los días · Almuerzo · Activada").assertExists()
         shot("ask")
         compose.onNodeWithText("Rechazar").performClick()
         assertEquals(4, state.alarms.size)
         assertEquals(com.zirakusa.reloj.data.AskState.REJECTED, com.zirakusa.reloj.data.AskStore(values).get(ask.id, now.toInstant().toEpochMilli())!!.state)
-        com.zirakusa.reloj.data.AskStore(values).add(com.zirakusa.reloj.data.AskKind.DELETE, listOf(4), now.toInstant().toEpochMilli())
-        state.reload()
+        state.asks.review(com.zirakusa.reloj.data.AskStore(values).add(com.zirakusa.reloj.data.AskKind.DELETE, listOf(4), now.toInstant().toEpochMilli())!!.id)
         compose.onNodeWithText("Confirmar").performClick()
         assertEquals(3, state.alarms.size)
     }

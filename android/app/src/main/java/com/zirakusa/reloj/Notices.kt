@@ -6,9 +6,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import com.zirakusa.reloj.data.Alarm
 import com.zirakusa.reloj.data.AlarmStore
 import com.zirakusa.reloj.data.Ask
@@ -25,7 +25,8 @@ import java.time.ZonedDateTime
 
 /**
  * Every notification except the ringing one: the upcoming alarm with «Saltar la próxima», snoozed alarms with
- * «Descartar», missed alarms, the timer and stopwatch with their buttons, and the requests to confirm on the phone.
+ * «Descartar» (both open Reloj, which asks), missed alarms, the timer and stopwatch with their buttons, and the requests to
+ * confirm inside Reloj.
  * [refresh] draws them from what is saved; it runs after every change ([AlarmScheduler.sync]).
  */
 object Notices {
@@ -77,7 +78,7 @@ object Notices {
 
         val asks = AskStore(values).waiting(ms)
         keep(m, CONFIRM, asks.map { it.id.hashCode() })
-        asks.forEach { m.notify(CONFIRM, it.id.hashCode(), askNotice(app, it, alarms)) }
+        asks.forEach { m.notify(CONFIRM, it.id.hashCode(), askNotice(app, it, ms)) }
     }
 
     /** Cancels this app's notifications with [tag] whose id is not in [ids]. */
@@ -111,13 +112,13 @@ object Notices {
         builder(context, UPCOMING).setContentTitle(context.getString(R.string.upcoming_title, time(context, at)))
             .setContentText(a.label.ifBlank { context.getString(R.string.alarm) }).setOnlyAlertOnce(true)
             .setWhen(at.toInstant().toEpochMilli()).setShowWhen(false).setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .addAction(action(context, R.string.skip_next, ControlReceiver.SKIP, a.id, at.toInstant().toEpochMilli())).build()
+            .addAction(question(context, R.string.skip_next, AskKind.SKIP, a.id, at.toInstant().toEpochMilli())).build()
 
     private fun snoozedNotice(context: Context, a: Alarm): Notification {
         val at = Instant.ofEpochMilli(a.snoozedUntil).atZone(ZonedDateTime.now().zone)
         return builder(context, SNOOZED).setContentTitle(context.getString(R.string.snoozed_until, time(context, at)))
             .setContentText(a.label.ifBlank { context.getString(R.string.alarm) }).setOngoing(true).setOnlyAlertOnce(true)
-            .addAction(action(context, R.string.dismiss, ControlReceiver.DISMISS, a.id)).build()
+            .addAction(question(context, R.string.dismiss, AskKind.DISMISS, a.id)).build()
     }
 
     private fun timerNotice(context: Context, settings: Settings, now: Long): Notification {
@@ -133,8 +134,7 @@ object Notices {
             .addAction(action(context, R.string.pause, ControlReceiver.TIMER_PAUSE))
         else b.setContentText(context.getString(R.string.paused, Format.countdown(left))).setShowWhen(false)
             .addAction(action(context, R.string.resume, ControlReceiver.TIMER_RESUME))
-        return b.addAction(action(context, R.string.plus_minute, ControlReceiver.TIMER_PLUS))
-            .addAction(action(context, R.string.cancel, ControlReceiver.TIMER_CANCEL)).build()
+        return b.addAction(action(context, R.string.plus_minute, ControlReceiver.TIMER_PLUS)).build()
     }
 
     private fun stopwatchNotice(context: Context, settings: Settings, now: Long): Notification {
@@ -151,22 +151,26 @@ object Notices {
             b.addAction(action(context, R.string.pause, ControlReceiver.SW_PAUSE))
         } else {
             b.setContentText(Format.stopwatch(elapsed)).setShowWhen(false)
-            b.addAction(action(context, R.string.resume, ControlReceiver.SW_START)).addAction(action(context, R.string.reset, ControlReceiver.SW_RESET))
+            b.addAction(action(context, R.string.resume, ControlReceiver.SW_START))
         }
         return b.build()
     }
 
-    private fun askNotice(context: Context, ask: Ask, alarms: List<Alarm>): Notification {
-        val which = if (ask.kind == AskKind.REMOVE_CITY) ask.cities.mapNotNull(com.zirakusa.reloj.data.Cities::byId).joinToString(", ") { it.name }
-            else alarms.filter { it.id in ask.alarmIds }.joinToString(", ") { a -> "%02d:%02d".format(a.hour, a.minute) + a.label.let { if (it.isBlank()) "" else " $it" } }
-        val text = context.getString(askText(ask.kind), ask.from, which)
-        val confirm = action(context, R.string.confirm, ControlReceiver.CONFIRM, text = ask.id)
-        val reject = action(context, R.string.reject, ControlReceiver.REJECT, text = ask.id)
-        return builder(context, CONFIRM).setContentTitle(context.getString(R.string.confirm_title)).setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setContentIntent(open(context, MainActivity.TAB_ALARMS)).setTimeoutAfter(AskStore.TTL_MS)
-            .addAction(confirm).addAction(reject).build()
+    /**
+     * Only opens the request in Reloj, where the person reads it whole and decides: no button that acts and none of its data,
+     * so an app that reads or presses notifications gets nowhere.
+     */
+    private fun askNotice(context: Context, ask: Ask, now: Long): Notification {
+        val hint = context.getString(R.string.ask_hint)
+        val open = PendingIntent.getActivity(context, ask.id.hashCode(), Intent(context, MainActivity::class.java).putExtra(MainActivity.ASK, ask.id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Builder(context, CONFIRM).setSmallIcon(R.drawable.ic_stat_alarm).setContentTitle(context.getString(R.string.ask_title))
+            .setContentText(hint).setStyle(NotificationCompat.BigTextStyle().bigText(hint)).setOnlyAlertOnce(true)
+            .setContentIntent(open).setTimeoutAfter((AskStore.TTL_MS - (now - ask.createdAt)).coerceAtLeast(1)).build()
     }
+
+    /** Whether Arka's requests can reach the person. */
+    fun allowed(context: Context) = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     fun askText(kind: AskKind) = when (kind) {
         AskKind.DELETE -> R.string.ask_delete
@@ -174,6 +178,7 @@ object Notices {
         AskKind.SKIP -> R.string.ask_skip
         AskKind.DISMISS -> R.string.ask_dismiss
         AskKind.REMOVE_CITY -> R.string.ask_remove_city
+        AskKind.UPDATE -> R.string.ask_update
     }
 
     private fun time(context: Context, at: ZonedDateTime): String = if (DateFormat.is24HourFormat(context)) "%02d:%02d".format(at.hour, at.minute)
@@ -184,12 +189,18 @@ object Notices {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    /** A button handled by [ControlReceiver] (not exported: only these notifications reach it). Confirming needs an unlocked phone. */
-    private fun action(context: Context, label: Int, what: String, id: Long = 0, at: Long = 0, text: String = ""): NotificationCompat.Action {
-        val intent = Intent(context, ControlReceiver::class.java).setAction(what).putExtra(ControlReceiver.EXTRA_ID, id)
-            .putExtra(ControlReceiver.EXTRA_AT, at).putExtra(ControlReceiver.EXTRA_ASK, text)
-        val pending = PendingIntent.getBroadcast(context, (what + id + text).hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Action.Builder(0, context.getString(label), pending)
-            .apply { if (what == ControlReceiver.CONFIRM && Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true) }.build()
+    /** «Saltar la próxima» and «Descartar» silence an alarm: they open Reloj, which asks (see [ControlReceiver]). */
+    private fun question(context: Context, label: Int, kind: AskKind, id: Long, at: Long = 0): NotificationCompat.Action {
+        val intent = Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_QUIET).putExtra(MainActivity.EXTRA_KIND, kind.key)
+            .putExtra(MainActivity.EXTRA_ALARM, id).putExtra(MainActivity.EXTRA_AT, at).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        return NotificationCompat.Action.Builder(0, context.getString(label), PendingIntent.getActivity(context, (kind.key + id).hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()
+    }
+
+    /** A harmless button, handled by [ControlReceiver] (not exported: only these notifications reach it). */
+    private fun action(context: Context, label: Int, what: String): NotificationCompat.Action {
+        val pending = PendingIntent.getBroadcast(context, what.hashCode(), Intent(context, ControlReceiver::class.java).setAction(what),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Action.Builder(0, context.getString(label), pending).build()
     }
 }

@@ -141,7 +141,6 @@
     <string name="icon_oil">Oil</string>
     <string name="icon_pixel">Pixel</string>
     <string name="icon_hint">Changes the home-screen icon. Some launchers take a few seconds to show it.</string>
-    <string name="mcp_no_arka">Install Arka to turn MCP mode on.</string>
     <string name="no_alarms_title">No alarms yet</string>
     <string name="no_cities_title">Only your time</string>
     <string name="no_cities">Add a city to see its time next to yours.</string>
@@ -294,4 +293,20 @@
     <string name="order_alarm_exists">There is already an alarm at %1$s; it is left as it is.</string>
     <string name="order_timer_busy">A timer is already running; nothing changed. Cancel it first if you want another.</string>
     <string name="ask_remove_city">%1$s asks to remove from the world clock: %2$s</string>
+    <!-- 1.0.1 -->
+    <string name="ask_title">Reloj needs you to confirm something</string>
+    <string name="ask_hint">Tap to see it whole in Reloj. Nothing changes unless you confirm it there.</string>
+    <string name="ask_update">%1$s asks to change: %2$s</string>
+    <string name="ask_would_be">It would be: %1$s</string>
+    <string name="ask_goes_off">It doesn’t repeat, so it will be switched off.</string>
+    <string name="ask_done">Done</string>
+    <string name="ask_changed">The alarm changed since this was asked: nothing was done.</string>
+    <string name="ask_gone">That request is gone. Ask again if you need it.</string>
+    <string name="own_title">Silence this alarm?</string>
+    <string name="own_skip">The next ring of this alarm will be skipped: %1$s</string>
+    <string name="own_dismiss">The snooze will end for: %1$s</string>
+    <string name="alarm_is_on">On</string>
+    <string name="alarm_is_off">Off</string>
+    <string name="ring_open">Snooze or stop</string>
+    <string name="ring_open_stop">Open to stop</string>
 </resources>

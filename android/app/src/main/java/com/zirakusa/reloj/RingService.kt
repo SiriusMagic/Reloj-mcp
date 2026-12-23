@@ -31,7 +31,7 @@ import com.zirakusa.reloj.data.Vibration
 
 /**
  * Rings: sound on the alarm stream (very low during a call), vibration and a full-screen notification that opens
- * [RingActivity] over the lock screen, with «Posponer» and «Detener» (the timer: «+1 min» and «Detener»). After the
+ * [RingActivity] over the lock screen, where the person snoozes or stops it (the notification itself does neither). After the
  * minutes of «Silenciar tras» it snoozes, or stays as a missed alarm. With Ajustes › Botón de encendido, turning the
  * screen off snoozes or stops it.
  */
@@ -147,13 +147,9 @@ class RingService : Service() {
             .setContentTitle(title).setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_MAX).setOngoing(true)
             .setFullScreenIntent(screen, true).setContentIntent(screen).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .apply { if (info.canSnooze) addAction(0, getString(R.string.snooze), action(ACTION_SNOOZE, info.id)) }
-            .apply { if (info.timer) addAction(0, getString(R.string.plus_minute), action(ACTION_PLUS_MINUTE, info.id)) }
-            .addAction(0, getString(R.string.stop), action(ACTION_DISMISS, info.id)).build()
+            // It opens the ringing screen: an app with access to the notifications could press a «Detener» here in silence.
+            .addAction(0, getString(if (info.canSnooze) R.string.ring_open else R.string.ring_open_stop), screen).build()
     }
-
-    private fun action(name: String, id: Long) = PendingIntent.getService(this, name.hashCode(), intent(this, name, id),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     companion object {
         const val ACTION_RING = "com.zirakusa.reloj.action.RING"

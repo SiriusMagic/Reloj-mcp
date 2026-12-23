@@ -1,3 +1,44 @@
+# Reloj 1.0.1: nadie calla una alarma sin que lo toques en Reloj
+
+> **No probado en un teléfono real.** Pasa las pruebas en el ordenador, con datos inventados y ataques simulados.
+>
+> **Reduce el riesgo, no lo elimina.** Una app con permiso de **accesibilidad** puede leer la pantalla y tocar por ti: contra
+> eso esta app no puede hacer nada. Los códigos en los nombres de las alarmas se
+> reconocen por patrones.
+
+**Fallos corregidos**
+- **Otra app podía confirmar por ti.** La notificación «Arka pide eliminar…» llevaba los botones «Confirmar» y «Rechazar», y
+  cualquier app con acceso a las notificaciones puede pulsar botones ajenos. Ahora la notificación no tiene botones ni dice de
+  qué alarma se trata: abre Reloj, donde lees la petición entera y decides.
+- **Lo mismo con «Saltar la próxima», «Descartar», «Posponer» y «Detener».** Esos botones de las notificaciones ahora solo abren
+  Reloj: los dos primeros preguntan; la alarma que suena se pospone o se detiene en su pantalla (o con los botones físicos,
+  como antes). Se quitan «Cancelar» del temporizador y «Reiniciar» del cronómetro; pausar, seguir, +1 min y vuelta se quedan.
+- **Órdenes que se saltaban su permiso.** «Pon una alarma», «pon un temporizador» y «descarta la alarma» tienen una puerta con el
+  permiso de alarmas de Android, pero la pantalla principal también las aceptaba enviadas directamente. Ahora solo valen por
+  esa puerta, y no se repiten al volver desde las apps recientes.
+- **Arka podía mover una alarma encendida** a otra hora sin preguntar, que es otra forma de que no suene.
+
+**Lo que pide la IA**
+- Esperan tu «Confirmar» dentro de Reloj: eliminar, desactivar, saltar, descartar, quitar ciudades y, nuevo, **cambiar la hora, los
+  días o la fecha de una alarma encendida** (`clock_alarm_update`). *Arka: «cambia mi alarma de las 6 a las 6:30».*
+- Lees cada alarma como es y cómo quedaría. Si cambió desde que se pidió, no se hace nada.
+- Como mucho 3 peticiones esperando y 5 cada diez minutos (`TOO_MANY`); caducan a los 10 minutos.
+- Siguen inmediatas: crear una alarma, un temporizador o una ciudad, encender una alarma apagada, y cambiar el nombre o la
+  posposición. **Arka sigue sin poder parar ni posponer la que está sonando.**
+- Los códigos, tarjetas y cuentas en los nombres de alarmas y temporizadores salen como `••••••`, a Arka y a Inicio.
+
+**Órdenes de otras apps**
+- «Pon una alarma» y «pon un temporizador» de Android siguen funcionando, también sin mostrar nada si la app que lo pide tiene el
+  permiso de alarmas (es el contrato de Android). Solo añaden. «Descartar» pregunta; «posponer» solo abre la que suena.
+
+**Conexión con Arka**
+- **Solo tú la enciendes, dentro de Reloj** (Ajustes › Conexión IPC con Gateway Hub).
+- **Dura 1, 7 o 30 días** (7 de fábrica). **Al actualizar queda apagada** y la app lo explica una vez.
+- **Toda petición va firmada**, siempre. Las versiones de Arka que no firman dejan de funcionar.
+
+**Lo que pierdes:** posponer o detener desde la propia notificación (un toque más), «Cancelar» y «Reiniciar» en las
+notificaciones, un toque para lo que pide Arka y encender de nuevo la conexión cada cierto tiempo.
+
 # Reloj 1.0.0: alarmas fiables, widgets y nueva navegación
 
 > **No probado en un teléfono real.** Todo lo de esta versión pasa las pruebas automáticas (Robolectric) y lint, pero

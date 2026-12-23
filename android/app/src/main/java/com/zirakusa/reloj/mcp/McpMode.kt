@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.core.content.edit
 import com.zirakusa.reloj.AlarmScheduler
 import com.zirakusa.reloj.BuildConfig
+import com.zirakusa.reloj.Notices
 import com.zirakusa.reloj.data.SharedValues
 
 /**
@@ -45,5 +46,6 @@ object McpMode {
 /** The real values for the tools: the same preferences as the screens; every change is rescheduled, redrawn and shown. */
 class LiveData(private val context: Context) : ClockData(SharedValues(context)) {
     private val main = Handler(Looper.getMainLooper())
+    override fun canAsk() = Notices.allowed(context)
     override fun changed() { AlarmScheduler.sync(context); main.post { McpMode.onChanged() } }
 }

@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import com.zirakusa.reloj.data.Alarm
 import com.zirakusa.reloj.data.AlarmStore
 import com.zirakusa.reloj.data.Ask
-import com.zirakusa.reloj.data.AskStore
 import com.zirakusa.reloj.data.ButtonAction
 import com.zirakusa.reloj.data.Cities
 import com.zirakusa.reloj.data.City
@@ -59,7 +58,6 @@ enum class TimerOrder { STARTED, BUSY, BAD }
 class ClockState(values: KeyValues, private val clock: () -> ZonedDateTime = ZonedDateTime::now, private val onChanged: () -> Unit = {}) {
     private val settings = Settings(values)
     private val store = AlarmStore(values)
-    private val askStore = AskStore(values)
 
     var tab by mutableStateOf(Tab.ALARMS)
     var page by mutableStateOf(Page.MAIN)
@@ -78,8 +76,10 @@ class ClockState(values: KeyValues, private val clock: () -> ZonedDateTime = Zon
     /** Multi-select on «Alarma» or «Reloj mundial»: the keys chosen (alarm ids or city ids). Null = not selecting. */
     var selected by mutableStateOf<Set<String>?>(null); private set
     var undo by mutableStateOf<Undo?>(null); private set
-    /** Requests from the AI or another app waiting for «Confirmar» here. */
-    var asks by mutableStateOf<List<Ask>>(emptyList()); private set
+    /** What Arka, another app or a notification button wants silenced: nothing happens until «Confirmar» here. */
+    val asks = AskDesk(values, clock) { holiday }
+    /** Ajustes opens on «Conexión IPC con Gateway Hub» (from the notification Arka's request leaves). */
+    var openHub by mutableStateOf(false)
 
     var skipHolidays by mutableStateOf(settings.skipHolidays); private set
     var rising by mutableStateOf(settings.rising); private set
@@ -122,7 +122,7 @@ class ClockState(values: KeyValues, private val clock: () -> ZonedDateTime = Zon
     /** After a ring, a tool, a notification button or the receiver changed what is saved. */
     fun reload() {
         alarms = store.list(); timer = settings.timer; timerName = settings.timerName; stopwatch = settings.stopwatch
-        cities = settings.cities.mapNotNull(Cities::byId); asks = askStore.waiting(millis)
+        cities = settings.cities.mapNotNull(Cities::byId)
     }
 
     // «Alarma»
@@ -173,11 +173,8 @@ class ClockState(values: KeyValues, private val clock: () -> ZonedDateTime = Zon
     }
     fun forgetUndo() { undo = null }
 
-    // Confirmations asked by the AI
-    fun answer(ask: Ask, confirmed: Boolean) {
-        askStore.resolve(ask.id, confirmed, millis)?.let { AskStore.apply(it, store, now, settings, holiday) }
-        reload(); changed()
-    }
+    /** The person's answer to what was on the screen ([asks]). */
+    fun answer(ask: Ask, confirmed: Boolean) { asks.decide(ask, confirmed); reload(); changed() }
 
     // «Reloj mundial»
     fun addCity(city: City) {

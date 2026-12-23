@@ -13,6 +13,7 @@ import com.zirakusa.reloj.data.CountDown
 import com.zirakusa.reloj.data.Format
 import com.zirakusa.reloj.data.Holidays
 import com.zirakusa.reloj.data.Schedule
+import com.zirakusa.reloj.data.Secrets
 import com.zirakusa.reloj.data.Settings
 import com.zirakusa.reloj.data.SharedValues
 import com.zirakusa.reloj.data.Stopwatch
@@ -28,7 +29,7 @@ object SummaryLines {
     fun lines(alarms: List<Alarm>, timer: CountDown, stopwatch: Stopwatch, now: ZonedDateTime, holiday: (LocalDate) -> Boolean,
         t: Texts, time: (ZonedDateTime) -> String): List<String> {
         val millis = now.toInstant().toEpochMilli()
-        val next = Schedule.soonest(alarms, now, holiday)?.let { (a, at) -> t.next.format(time(at)) + if (a.label.isBlank()) "" else " · ${a.label}" }
+        val next = Schedule.soonest(alarms, now, holiday)?.let { (a, at) -> t.next.format(time(at)) + if (a.label.isBlank()) "" else " · ${Secrets.mask(a.label)}" }
         val countdown = if (timer.idle) null else (if (timer.running) t.timer else t.paused).format(Format.countdown(timer.left(millis)))
         val watch = if (stopwatch.running) t.stopwatch.format(Format.stopwatch(stopwatch.elapsed(millis)).substringBeforeLast('.')) else null
         return listOfNotNull(next, countdown, watch)

@@ -145,7 +145,6 @@
     <string name="icon_oil">Óleo</string>
     <string name="icon_pixel">Píxel</string>
     <string name="icon_hint">Cambia el icono de la pantalla de inicio. Algunos lanzadores tardan unos segundos en mostrarlo.</string>
-    <string name="mcp_no_arka">Instala Arka para activar el Modo MCP.</string>
     <string name="no_alarms_title">Aún no hay alarmas</string>
     <string name="no_cities_title">Solo tu hora</string>
     <string name="no_cities">Agrega una ciudad para ver su hora junto a la tuya.</string>
@@ -301,4 +300,20 @@
     <string name="order_alarm_exists">Ya hay una alarma a las %1$s; se deja como está.</string>
     <string name="order_timer_busy">Ya hay un temporizador en marcha; no se cambió. Cancélalo primero si quieres otro.</string>
     <string name="ask_remove_city">%1$s pide quitar del reloj mundial: %2$s</string>
+    <!-- 1.0.1 -->
+    <string name="ask_title">Reloj necesita que confirmes algo</string>
+    <string name="ask_hint">Toca para verlo entero en Reloj. No cambia nada si no lo confirmas allí.</string>
+    <string name="ask_update">%1$s pide cambiar: %2$s</string>
+    <string name="ask_would_be">Quedaría así: %1$s</string>
+    <string name="ask_goes_off">No se repite, así que quedará apagada.</string>
+    <string name="ask_done">Hecho</string>
+    <string name="ask_changed">La alarma cambió desde que se pidió: no se hizo nada.</string>
+    <string name="ask_gone">Esa petición ya no está. Pídela de nuevo si la necesitas.</string>
+    <string name="own_title">¿Silenciar esta alarma?</string>
+    <string name="own_skip">Se saltará la próxima vez de: %1$s</string>
+    <string name="own_dismiss">Terminará la posposición de: %1$s</string>
+    <string name="alarm_is_on">Activada</string>
+    <string name="alarm_is_off">Desactivada</string>
+    <string name="ring_open">Posponer o detener</string>
+    <string name="ring_open_stop">Abrir para detener</string>
 </resources>

@@ -97,14 +97,16 @@ class McpTest {
         val made = ok("clock_alarm_create", JSONObject().put("time", "7:15").put("days", JSONArray(listOf("sat", "sun"))).put("label", "Correr")).getJSONObject("alarm")
         assertEquals("07:15", made.getString("time")); assertEquals("2026-11-21T07:15-05:00", made.getString("next_ring"))
         val id = made.getLong("id")
-        val edited = ok("clock_alarm_update", JSONObject().put("id", id).put("time", "08:00").put("label", "Caminar").put("snooze_minutes", 5).put("snooze_times", 0))
-            .getJSONObject("alarm")
-        assertEquals("08:00", edited.getString("time")); assertEquals("Caminar", edited.getString("label")); assertEquals(JSONObject.NULL, edited.get("snooze"))
-        assertEquals("2026-12-24", ok("clock_alarm_update", JSONObject().put("id", id).put("date", "2026-12-24")).getJSONObject("alarm").getString("date"))
+        // Its name and its snooze change at once; another time or day for an alarm that is on waits for the person.
+        val edited = ok("clock_alarm_update", JSONObject().put("id", id).put("label", "Caminar").put("snooze_minutes", 5).put("snooze_times", 0)).getJSONObject("alarm")
+        assertEquals("Caminar", edited.getString("label")); assertEquals(JSONObject.NULL, edited.get("snooze"))
+        val move = ok("clock_alarm_update", JSONObject().put("id", id).put("time", "08:00").put("date", "2026-12-24"))
+        assertEquals("update", move.getString("action")); assertTrue(move.getBoolean("needs_confirmation")); assertEquals("07:15", store.get(id)!!.time)
+        confirm(move.getString("request_id")); assertEquals("08:00", store.get(id)!!.time); assertEquals("2026-12-24", store.get(id)!!.date.toString())
         assertTrue(store.get(id)!!.days.isEmpty())                                   // a date replaces the days
         store.save(store.get(id)!!.copy(enabled = false))
         assertTrue(ok("clock_alarm_enable", JSONObject().put("id", id).put("enabled", true)).getJSONObject("alarm").getBoolean("enabled"))
-        assertEquals(3, store.list().size); assertEquals(4, changes)
+        assertEquals(3, store.list().size); assertEquals(3, changes)
     }
 
     /** The AI never deletes, switches off, skips or dismisses by itself: it asks, and only «Confirmar» on the phone does it. */
@@ -127,8 +129,53 @@ class McpTest {
         val ids = ok("clock_alarm_delete", JSONObject().put("id", 1)).getString("request_id")
         confirm(ids); assertEquals(1, store.list().size)
         // A request expires after 10 minutes.
-        val late = AskStore(values).add(com.zirakusa.reloj.data.AskKind.DELETE, listOf(2), ms - AskStore.TTL_MS - 1)
+        val late = AskStore(values).add(com.zirakusa.reloj.data.AskKind.DELETE, listOf(2), ms - AskStore.TTL_MS - 1)!!
         assertEquals("expired", ok("clock_confirmation_status", JSONObject().put("request_id", late.id)).getString("status"))
+    }
+
+    /** What the person confirms is what was asked: an alarm that changed meanwhile, or a ring already past, is left alone. */
+    @Test fun aStaleRequestDoesNothing() {
+        val off = ok("clock_alarm_enable", JSONObject().put("id", 1).put("enabled", false)).also { assertTrue(it.getBoolean("needs_confirmation")); assertFalse(it.getBoolean("done")) }.getString("request_id")
+        val seen = AskStore(values).get(off, ms)!!
+        store.save(store.get(1)!!.copy(hour = 5))
+        assertEquals("changed", AskStore(values).decide(seen, true, now) { false }.key)
+        assertTrue(store.get(1)!!.enabled); assertEquals("changed", ok("clock_confirmation_status", JSONObject().put("request_id", off)).getString("status"))
+        val skip = AskStore(values).get(ok("clock_alarm_skip_next", JSONObject().put("id", 2)).getString("request_id"), ms)!!
+        store.save(store.get(2)!!.copy(days = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)))
+        assertEquals("changed", AskStore(values).decide(skip, true, now) { false }.key); assertEquals(0L, store.get(2)!!.skipAt)
+        // Something else in the store than on the screen: nothing.
+        val del = AskStore(values).get(ok("clock_alarm_delete", JSONObject().put("id", 2)).getString("request_id"), ms)!!
+        values.put("asks", values.get("asks")!!.replace("\"delete\"", "\"disable\""))
+        assertEquals("changed", AskStore(values).decide(del, true, now) { false }.key); assertTrue(store.get(2)!!.enabled)
+        // The ring of a repeating alarm went by before the answer: the next one is not skipped.
+        store.save(store.get(2)!!.copy(hour = 6, minute = 40, days = DayOfWeek.entries.toSet()))
+        val late = AskStore(values).get(ok("clock_alarm_skip_next", JSONObject().put("id", 2)).getString("request_id"), ms)!!
+        assertEquals("changed", AskStore(values).decide(late, true, now.plusMinutes(5)) { false }.key); assertEquals(0L, store.get(2)!!.skipAt)
+    }
+
+    /** Arka can't flood the phone, nor ask what the person can't be told; another app doesn't use up its turns. */
+    @Test fun fewRequestsAtATime() {
+        listOf(1, 2).forEach { ok("clock_alarm_enable", JSONObject().put("id", it).put("enabled", false)) }
+        assertEquals(ok("clock_alarm_enable", JSONObject().put("id", 1).put("enabled", false)).getString("request_id"), asked.first().id)   // the same, once
+        val third = ok("clock_alarm_delete", JSONObject().put("id", 1)).getString("request_id")
+        assertEquals("TOO_MANY", code("clock_alarm_delete", JSONObject().put("id", 2)))
+        org.junit.Assert.assertNotNull(AskStore(values).add(com.zirakusa.reloj.data.AskKind.DISMISS, listOf(1), ms, "Otra app"))
+        confirm(third, yes = false); val fourth = ok("clock_alarm_delete", JSONObject().put("id", 2)).getString("request_id")
+        confirm(fourth, yes = false); val fifth = ok("clock_alarm_delete", JSONObject().put("ids", JSONArray(listOf(1, 2)))).getString("request_id")
+        confirm(fifth, yes = false); assertEquals("TOO_MANY", code("clock_alarm_delete", JSONObject().put("id", 2)))             // answering doesn't let it insist
+        val deaf = McpHandler({ listOf(writer) }, object : ClockData(MapValues(), { now }) { override fun canAsk() = false }.also { it.save(Alarm(hour = 6)) }, "1")
+        val body = """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"clock_alarm_delete","arguments":{"id":1}}}"""
+        assertTrue(runBlocking { deaf.handle("POST", "/mcp", mapOf("Authorization" to "Bearer ${writer.secret}"), emptyMap(), body).body }.contains("NOTIFICATIONS_OFF"))
+    }
+
+    /** A code written as an alarm's or timer's name leaves hidden. */
+    @Test fun namesLeaveWithoutCodes() {
+        store.save(Alarm(hour = 9, label = "Clave del banco 482913")); data.settings.timerName = "PIN 5521"; data.settings.timer = CountDown.start(60_000, ms)
+        val said = ok("clock_alarms").toString() + ok("clock_next_alarm") + ok("clock_timer_status")
+        assertFalse(said, said.contains("482913") || said.contains("5521")); assertTrue(said, said.contains("Almuerzo"))
+        val lines = SummaryLines.lines(listOf(Alarm(id = 1, hour = 9, label = "Clave del banco 482913")), CountDown(), Stopwatch(), now, { false },
+            SummaryLines.Texts("%s", "%s", "%s", "%s")) { "9:00" }
+        assertFalse(lines.toString(), lines.toString().contains("482913"))
     }
 
     /** Neither switching on nor editing undoes a running snooze or a confirmed «Saltar la próxima»; a missed alarm shows. */
@@ -142,7 +189,8 @@ class McpTest {
         ok("clock_alarm_update", JSONObject().put("id", 1).put("label", "Trabajo"))
         assertEquals(skipped.skipAt, store.get(1)!!.skipAt); assertEquals(ms + 300_000, store.get(1)!!.snoozedUntil)
         // A new time moves the skip to the same day: Monday is still skipped, at 6:30 now.
-        val moved = ok("clock_alarm_update", JSONObject().put("id", 1).put("time", "06:30")).getJSONObject("alarm")
+        confirm(ok("clock_alarm_update", JSONObject().put("id", 1).put("time", "06:30")).getString("request_id"))
+        val moved = ok("clock_alarms").getJSONArray("alarms").getJSONObject(0)
         assertEquals("2026-11-23T06:30-05:00", moved.getString("skipped_ring")); assertEquals("2026-11-21T06:41:40-05:00", moved.getString("next_ring"))
         // Switching on an alarm that is off keeps its pending snooze.
         store.save(store.get(1)!!.copy(enabled = false, snoozedUntil = ms + 120_000, snoozed = 2))
@@ -151,7 +199,7 @@ class McpTest {
         store.save(store.get(1)!!.copy(enabled = false, snoozedUntil = 0, snoozed = 0))
         assertTrue(ok("clock_alarm_enable", JSONObject().put("id", 1).put("enabled", true)).getJSONObject("alarm").getBoolean("enabled"))
         assertEquals("2026-11-23T06:30-05:00", ok("clock_alarms").getJSONArray("alarms").getJSONObject(0).getString("skipped_ring"))
-        assertTrue(asked.isEmpty())
+        assertEquals(listOf(com.zirakusa.reloj.data.AskKind.UPDATE), asked.map { it.kind })
     }
 
     @Test fun skipNextAndDismissRules() {
@@ -278,8 +326,26 @@ class McpTest {
         assertEquals("NOT_SAME_DEVELOPER", ask("tool", arka = false).getString("error"))
         assertEquals("IPC_OFF", ask("tool").getString("error"))
         com.zirakusa.familia.hub.HubIpc.enable(true)
-        assertEquals(2, JSONObject(ask("tool").getString("response")!!).getInt("id"))
-        assertEquals("IPC_ONLY", ask("link").getString("error"))
-        com.zirakusa.familia.hub.HubIpc.enable(false)
+        // Without a signed session nothing runs, not even with the switch on (1.0.0 let the first ones through).
+        assertEquals("NO_SESSION", ask("tool").getString("error"))
+        val key = ByteArray(32) { 9 }
+        val hub = com.zirakusa.familia.hub.HubIpc
+        fun send(method: String, extras: android.os.Bundle) = hub.answer(method, extras, true, "com.zirakusa.gatewayhub", run = { com.zirakusa.reloj.mcp.McpMode.local(it) })
+        send("handshake", android.os.Bundle().apply { putString("key", com.zirakusa.familia.hub.HubSession.encode(key)) })
+        assertEquals("BAD_NONCE", ask("tool").getString("error"))
+        val request = """{"jsonrpc":"2.0","id":2,"method":"tools/list"}"""
+        fun signed(n: Int, at: Long, body: String = request, sent: String = body) = android.os.Bundle().apply {
+            val nonce = com.zirakusa.familia.hub.HubSession.encode(ByteArray(16) { n.toByte() })
+            putString("request", sent); putString("nonce", nonce); putLong("at", at)
+            putString("mac", com.zirakusa.familia.hub.HubSession.run { encode(hmac(key, request(nonce, at, body))) })
+        }
+        val now = System.currentTimeMillis()
+        assertEquals(2, JSONObject(send("tool", signed(1, now)).getString("response")!!).getInt("id"))
+        assertEquals("REPLAY", send("tool", signed(1, now)).getString("error"))
+        assertEquals("STALE", send("tool", signed(2, now - 120_000)).getString("error"))
+        assertEquals("BAD_MAC", send("tool", signed(3, now, sent = request.replace("list", "call"))).getString("error"))
+        // Off, Arka can only ask: a notification, never the switch.
+        hub.enable(false)
+        assertEquals("NEEDS_PERSON", send("connect", android.os.Bundle()).getString("error")); assertFalse(hub.enabled)
     }
 }

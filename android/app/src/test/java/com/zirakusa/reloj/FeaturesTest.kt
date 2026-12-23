@@ -183,8 +183,8 @@ class FeaturesTest {
         store.save(Alarm(hour = 6, minute = 0, days = weekdays)); store.save(Alarm(hour = 7, minute = 0))
         val asks = AskStore(kv)
         val t = now.toInstant().toEpochMilli()
-        val a = asks.add(AskKind.DELETE, listOf(1, 2, 2), t, id = "c1")
-        assertEquals(listOf(1L, 2L), a.alarmIds); assertEquals(1, asks.waiting(t).size)
+        val a = asks.add(AskKind.DELETE, listOf(1, 2, 2), t, id = "c1")!!
+        assertEquals(listOf(1L, 2L), a.alarmIds); assertEquals(store.list(), a.was); assertEquals(1, asks.waiting(t).size)
         assertEquals(emptyList<Long>(), AskStore.apply(a, store, now) { false })              // still waiting: nothing happens
         val done = asks.resolve("c1", true, t)!!
         assertNull(asks.resolve("c1", true, t))                                               // answered once
@@ -193,8 +193,9 @@ class FeaturesTest {
         asks.add(AskKind.SKIP, listOf(1), t, id = "c2")
         assertEquals(AskState.EXPIRED, asks.get("c2", t + AskStore.TTL_MS + 1)!!.state)
         assertNull(asks.resolve("c2", true, t + AskStore.TTL_MS + 1))
-        repeat(30) { asks.add(AskKind.DISABLE, listOf(1), t) }
-        assertEquals(AskStore.KEEP, asks.list(t).size)
+        // Only the last ones are kept; at most three wait and five are made every ten minutes.
+        repeat(30) { i -> val at = t + (i + 1) * AskStore.WINDOW; asks.add(AskKind.DISABLE, listOf(1), at, id = "d$i"); asks.resolve("d$i", false, at) }
+        assertEquals(AskStore.KEEP, asks.list(t + 31 * AskStore.WINDOW).size)
         store.restore(listOf(Alarm(id = 9, hour = 5, minute = 0))); assertEquals(9L, store.list().single().id)
         assertEquals(1, store.deleteAll(listOf(9, 10)))
     }
